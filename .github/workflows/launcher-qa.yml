@@ -19,6 +19,7 @@ jobs:
       - name: Install and boot Android emulator
         run: |
           sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           echo no | avdmanager create avd -n launcherQA -k "system-images;android-35;google_apis;x86_64"
           nohup "$ANDROID_HOME/emulator/emulator" @launcherQA -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
