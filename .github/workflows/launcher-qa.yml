@@ -4,6 +4,14 @@ permissions:
   contents: read
 jobs:
   android:
+    name: Android API ${{ matrix.api }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, image: default}
+          - {api: 35, image: default}
+          - {api: 36, image: google_apis}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -23,20 +31,46 @@ jobs:
       - name: Run end-to-end tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: default
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.image }}
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -feature -Vulkan
-          script: ./gradlew connectedDebugAndroidTest
+          script: |
+            ./gradlew connectedDebugAndroidTest
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class 'com.minimalist.launcher.LauncherFlowTest#unmatchedSearchClearsDrawerAndClearingQueryRestoresApps' com.minimalist.launcher.debug.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/returning-user.txt"
+            cat "$RUNNER_TEMP/returning-user.txt"
+            grep -F 'OK (1 test)' "$RUNNER_TEMP/returning-user.txt"
+            bash qa/measure_startup.sh
       - name: Android lint
         if: always()
         run: ./gradlew lintDebug
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: launcher-qa-results
+          name: launcher-qa-api-${{ matrix.api }}
           path: |
             app/build/reports/
             app/build/outputs/androidTest-results/
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the minified release and inspect its manifest
+        run: |
+          ./gradlew assembleRelease
+          apk=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$analyzer" manifest print "$apk" > "$RUNNER_TEMP/launcher-release.xml"
+          path_value=$("$analyzer" resources value --config default --name file_paths --type xml "$apk")
+          path_in_apk=$(printf '%s\n' "$path_value" | grep -oE 'res/[^[:space:]"]+\.xml')
+          "$analyzer" resources xml --file "$path_in_apk" "$apk" > "$RUNNER_TEMP/launcher-paths.xml"
+          python3 qa/test_release_manifest.py "$RUNNER_TEMP/launcher-release.xml" --paths-xml "$RUNNER_TEMP/launcher-paths.xml"
