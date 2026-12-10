@@ -23,7 +23,7 @@ def is_home_filter(intent_filter):
             {'android.intent.category.HOME', 'android.intent.category.DEFAULT'} <= categories)
 
 
-def check_manifest(root):
+def check_manifest(root, paths_id=None):
     app = root.find('application')
     package = root.get('package')
     if root.tag != 'manifest' or app is None or not package:
@@ -81,7 +81,10 @@ def check_manifest(root):
         raise ValueError('Recap FileProvider authority, exported flag or URI grants changed')
     paths = [meta.get(ANDROID + 'resource') for meta in provider.findall('meta-data')
              if meta.get(ANDROID + 'name') == 'android.support.FILE_PROVIDER_PATHS']
-    if paths not in (['@xml/file_paths'], [f'@{package}:xml/file_paths']):
+    accepted = {'@xml/file_paths', f'@{package}:xml/file_paths'}
+    if paths_id:
+        accepted.add('@ref/' + paths_id)
+    if len(paths) != 1 or paths[0] not in accepted:
         raise ValueError(f'Unexpected recap FileProvider paths binding: {paths}')
 
 
@@ -96,9 +99,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', help='decoded release AndroidManifest.xml')
     parser.add_argument('--paths-xml', help='decoded release xml/file_paths resource')
+    parser.add_argument('--paths-id', help='ID of xml/file_paths from the same APK resource table')
     args = parser.parse_args()
     try:
-        check_manifest(ET.parse(args.manifest).getroot())
+        check_manifest(ET.parse(args.manifest).getroot(), args.paths_id)
         if args.paths_xml:
             check_paths(ET.parse(args.paths_xml).getroot())
     except (ValueError, OSError, ET.ParseError) as error:
