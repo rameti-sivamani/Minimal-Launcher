@@ -55,6 +55,14 @@ public class FocusScheduleTest {
     }
 
     @Test
+    public void rejectsTrailingDelimiterAndInvalidOvernightInputs() {
+        assertEquals(-1, FocusSchedule.parseMinutes("22:00:"));
+        assertFalse(FocusSchedule.isActive("22:00", "07:00", "7", 8, 5));
+        assertFalse(FocusSchedule.isActive("22:00", "07:00", "7", 1, -1));
+        assertFalse(FocusSchedule.isActive("22:00", "07:00", "7", 7, 1440));
+    }
+
+    @Test
     public void convertsCalendarDays() {
         assertEquals(7, FocusSchedule.isoDayFromCalendar(Calendar.SUNDAY));
         assertEquals(1, FocusSchedule.isoDayFromCalendar(Calendar.MONDAY));

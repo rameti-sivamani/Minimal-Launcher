@@ -21,7 +21,7 @@ public final class FocusSchedule {
         if (time == null) {
             return -1;
         }
-        String[] parts = time.trim().split(":");
+        String[] parts = time.trim().split(":", -1);
         if (parts.length != 2) {
             return -1;
         }
@@ -75,6 +75,9 @@ public final class FocusSchedule {
         int startMin = parseMinutes(start);
         int endMin = parseMinutes(end);
         Set<Integer> days = parseDays(activeDays);
+        if (dayOfWeek < 1 || dayOfWeek > 7 || minuteOfDay < 0 || minuteOfDay >= 1440) {
+            return false;
+        }
         if (startMin < 0 || endMin < 0 || startMin == endMin || days.isEmpty()) {
             return false;
         }
