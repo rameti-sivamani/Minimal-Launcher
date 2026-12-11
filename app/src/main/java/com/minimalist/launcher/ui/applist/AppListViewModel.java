@@ -13,6 +13,7 @@ import com.minimalist.launcher.data.database.dao.FocusModeDao;
 import com.minimalist.launcher.data.database.entities.AppLaunchCounter;
 import com.minimalist.launcher.data.database.entities.FocusMode;
 import com.minimalist.launcher.data.model.AppInfo;
+import com.minimalist.launcher.data.model.AppSorter;
 import com.minimalist.launcher.data.repository.AppRepository;
 import com.minimalist.launcher.data.repository.UsageRepository;
 import com.minimalist.launcher.utils.AppFilterHelper;
@@ -23,8 +24,6 @@ import com.minimalist.launcher.utils.Prefs;
 
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +39,8 @@ import java.util.concurrent.Executors;
 public class AppListViewModel extends AndroidViewModel {
 
     private static final long CACHE_DURATION_MS = 5 * 60 * 1000;
+    // "Most used" looks at a week, so the order makes sense in the morning too
+    private static final int MOST_USED_DAYS = 7;
 
     private final AppRepository appRepository;
     private final FocusModeDao focusModeDao;
@@ -59,6 +60,8 @@ public class AppListViewModel extends AndroidViewModel {
     private List<String> loadedHiddenApps = new ArrayList<>();
     private Map<String, Integer> launchCounts = new HashMap<>();
     private Map<String, Long> usageToday = new HashMap<>();
+    private Map<String, Long> usageRecent = new HashMap<>();
+    private long recentUsageLoadedAt = 0;
 
     // Written on the main thread, read on the executor
     private volatile String searchQuery = "";
@@ -100,6 +103,14 @@ public class AppListViewModel extends AndroidViewModel {
     private void refreshUsageOnExecutor() {
         Map<String, Long> usage = usageRepository.getTodayUsagePerApp();
         usageToday = usage != null ? usage : new HashMap<>();
+
+        if (sortOrder == Prefs.SORT_MOST_USED
+                && System.currentTimeMillis() - recentUsageLoadedAt > CACHE_DURATION_MS) {
+            Map<String, Long> recent = usageRepository.getUsagePerApp(
+                    UsageRepository.startOfDay(MOST_USED_DAYS - 1), System.currentTimeMillis());
+            usageRecent = recent != null ? recent : new HashMap<>();
+            recentUsageLoadedAt = System.currentTimeMillis();
+        }
     }
 
     /**
@@ -164,28 +175,13 @@ public class AppListViewModel extends AndroidViewModel {
             app.setLaunchCount(count != null ? count : 0);
             Long usage = usageToday.get(app.getPackageName());
             app.setUsageMillis(usage != null ? usage : 0);
+            Long recent = usageRecent.get(app.getPackageName());
+            app.setRecentUsageMillis(recent != null ? recent : 0);
             app.setLimitMinutes(limitsManager.getLimitMinutes(app.getPackageName()));
         }
 
-        sort(result, sortOrder);
+        AppSorter.sort(result, sortOrder);
         filteredApps.postValue(result);
-    }
-
-    private static void sort(List<AppInfo> apps, int sortOrder) {
-        if (sortOrder == Prefs.SORT_MOST_USED) {
-            // Screen time first (when usage access is on), then launches
-            Comparator<AppInfo> byLaunches = Comparator.comparingInt(AppInfo::getLaunchCount).reversed();
-            Collections.sort(apps, Comparator
-                    .comparingLong(AppInfo::getUsageMillis).reversed()
-                    .thenComparing(byLaunches)
-                    .thenComparing(Comparator.naturalOrder()));
-        } else if (sortOrder == Prefs.SORT_RECENTLY_INSTALLED) {
-            Collections.sort(apps, Comparator
-                    .comparingLong(AppInfo::getInstallTime).reversed()
-                    .thenComparing(Comparator.naturalOrder()));
-        } else {
-            Collections.sort(apps);
-        }
     }
 
     public void setSearchQuery(String query) {

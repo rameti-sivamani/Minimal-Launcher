@@ -58,6 +58,9 @@ public class AppListActivity extends AppCompatActivity {
     private AppLimitsManager limitsManager;
     private BroadcastReceiver packageChangeReceiver;
 
+    // Set once an app was opened from the list; the list closes when that app covers it
+    private boolean finishWhenHidden = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -122,6 +125,17 @@ public class AppListActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        // Closing the list only now (not right after startActivity) keeps the home task
+        // from coming back to the front while the opened app, or its lock screen, starts.
+        if (finishWhenHidden) {
+            finishWhenHidden = false;
+            finish();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (packageChangeReceiver != null) {
@@ -134,7 +148,7 @@ public class AppListActivity extends AppCompatActivity {
     // ---------------------------------------------------------------------
 
     private void onAppClick(AppInfo app) {
-        LaunchGate.launch(this, viewModel.getAppRepository(), app.getPackageName(), this::finish);
+        LaunchGate.launch(this, viewModel.getAppRepository(), app.getPackageName(), () -> finishWhenHidden = true);
     }
 
     // ---------------------------------------------------------------------

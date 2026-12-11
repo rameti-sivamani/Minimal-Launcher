@@ -120,7 +120,7 @@ public final class LaunchGate {
 
     private static void launchNow(Activity activity, AppRepository repository, String packageName,
             OnLaunched onLaunched) {
-        if (repository.launchApp(packageName)) {
+        if (repository.launchApp(activity, packageName, null)) {
             if (onLaunched != null) {
                 onLaunched.onLaunched();
             }

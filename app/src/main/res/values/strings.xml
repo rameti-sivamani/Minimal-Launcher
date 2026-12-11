@@ -185,7 +185,7 @@
 
     <string-array name="sort_orders">
         <item>Alphabetical</item>
-        <item>Most used today</item>
+        <item>Most used (last 7 days)</item>
         <item>Recently installed</item>
     </string-array>
 

@@ -80,10 +80,12 @@ public class PauseActivity extends AppCompatActivity {
             if (!canOpen) {
                 return;
             }
-            if (!new AppRepository(this).launchApp(packageName)) {
+            if (!new AppRepository(this).launchApp(this, packageName, null)) {
                 Toast.makeText(this, R.string.unable_to_open_app, Toast.LENGTH_SHORT).show();
+                finish();
             }
-            finish();
+            // On success this screen closes by itself once the app covers it (noHistory),
+            // so the launcher's task never jumps back in front of the app as it starts.
         });
 
         SystemBars.padForInsets(findViewById(R.id.pause_root), true, true);

@@ -18,9 +18,9 @@ public final class Prefs {
     public static final String KEY_SHOW_SCREEN_TIME = "show_screen_time";
     public static final String KEY_FONT_SIZE = "font_size";
 
-    public static final int SORT_ALPHABETICAL = 0;
-    public static final int SORT_MOST_USED = 1;
-    public static final int SORT_RECENTLY_INSTALLED = 2;
+    public static final int SORT_ALPHABETICAL = com.minimalist.launcher.data.model.AppSorter.ALPHABETICAL;
+    public static final int SORT_MOST_USED = com.minimalist.launcher.data.model.AppSorter.MOST_USED;
+    public static final int SORT_RECENTLY_INSTALLED = com.minimalist.launcher.data.model.AppSorter.RECENTLY_INSTALLED;
 
     public static final int DEFAULT_WARNING_THRESHOLD = 10;
 
@@ -45,7 +45,8 @@ public final class Prefs {
     }
 
     public static int sortOrder(Context context) {
-        return get(context).getInt(KEY_APP_SORT_ORDER, SORT_ALPHABETICAL);
+        int order = get(context).getInt(KEY_APP_SORT_ORDER, SORT_ALPHABETICAL);
+        return order >= SORT_ALPHABETICAL && order <= SORT_RECENTLY_INSTALLED ? order : SORT_ALPHABETICAL;
     }
 
     public static boolean showDayOfWeek(Context context) {
