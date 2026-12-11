@@ -311,7 +311,7 @@ public class SettingsActivity extends AppCompatActivity {
                 for (int i = 0; i < apps.size(); i++) {
                     names[i] = apps.get(i).getAppName();
                 }
-                new MaterialAlertDialogBuilder(this)
+                ThemeStyler.dialog(this)
                         .setTitle(R.string.gesture_pick_app)
                         .setItems(names, (dialog, which) -> {
                             Prefs.setGestureAction(this, gesture, GestureAction.OPEN_APP,

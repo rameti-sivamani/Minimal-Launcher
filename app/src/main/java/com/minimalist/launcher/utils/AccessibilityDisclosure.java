@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.provider.Settings;
 import android.widget.Toast;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.minimalist.launcher.R;
 
 /**
@@ -21,7 +20,7 @@ public final class AccessibilityDisclosure {
     }
 
     public static void show(Activity activity) {
-        new MaterialAlertDialogBuilder(activity)
+        ThemeStyler.dialog(activity)
                 .setTitle(R.string.accessibility_disclosure_title)
                 .setMessage(R.string.accessibility_disclosure_message)
                 .setPositiveButton(R.string.accessibility_disclosure_agree, (dialog, which) -> openSettings(activity))
