@@ -354,4 +354,38 @@
     <string name="recap_share">Share to story</string>
     <string name="recap_share_text">My week with Minimalist Launcher</string>
     <string name="recap_share_failed">Couldn\'t share the recap</string>
+
+    <!-- Gestures -->
+    <string name="gestures">Gestures</string>
+    <string name="gesture_swipe_up">Swipe up</string>
+    <string name="gesture_swipe_down">Swipe down</string>
+    <string name="gesture_swipe_left">Swipe left</string>
+    <string name="gesture_swipe_right">Swipe right</string>
+    <string name="gesture_double_tap">Double tap</string>
+    <string-array name="gesture_actions">
+        <item>Do nothing</item>
+        <item>Open all apps</item>
+        <item>Open notifications</item>
+        <item>Open quick settings</item>
+        <item>Lock screen</item>
+        <item>Open camera</item>
+        <item>Open an app…</item>
+        <item>Launcher settings</item>
+    </string-array>
+    <string name="gesture_open_app_summary">Open %1$s</string>
+    <string name="gesture_pick_app">Choose an app</string>
+    <string name="gesture_needs_access">%1$s · needs gesture access</string>
+    <string name="gesture_access">Gesture access</string>
+    <string name="gesture_access_on">On · used for lock screen</string>
+    <string name="gesture_access_off">Off · needed for double tap to lock</string>
+    <string name="gesture_panel_unavailable">This phone doesn\'t let launchers open that panel. Turn on gesture access in Settings, or swipe down from the top.</string>
+    <string name="gesture_lock_failed">Couldn\'t lock the screen</string>
+    <string name="accessibility_service_label">Minimalist Launcher gestures</string>
+    <string name="accessibility_service_summary">Lets your home screen gestures lock the screen and open notifications.</string>
+    <string name="accessibility_service_description">Used only to carry out the home screen gestures you set in the launcher: lock the screen, and open notifications or quick settings. It does not read what is on your screen, does not see what you type, and collects or shares no data.</string>
+    <string name="accessibility_disclosure_title">Allow gesture access?</string>
+    <string name="accessibility_disclosure_message">To lock your phone with a double tap, Minimalist Launcher uses Android\'s Accessibility service.\n\nIt is used only to lock the screen and open notifications or quick settings when you make a gesture you set up. It does not read your screen or what you type, and no data is collected or shared.\n\nOn the next screen, open Minimalist Launcher gestures and turn it on. You can turn it off there at any time.</string>
+    <string name="accessibility_disclosure_agree">Agree and continue</string>
+    <string name="accessibility_settings_hint">Find Minimalist Launcher gestures (it may be under Installed apps) and turn it on</string>
+    <string name="accessibility_settings_missing">Open Accessibility in your phone\'s settings to turn on gesture access</string>
 </resources>

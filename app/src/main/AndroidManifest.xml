@@ -9,6 +9,9 @@
     <!-- Quick info: show whether Wi-Fi or mobile data is connected -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Swipe down on the home screen opens the notification shade (normal permission) -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+
     <!-- Lets the user start an uninstall from the app list -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
@@ -113,6 +116,21 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Gesture actions (double tap to lock etc.). Off until the user turns it on
+             in Android's accessibility settings after the in-app disclosure. -->
+        <service
+            android:name=".service.LauncherAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
 
         <!-- Focus Mode Activity -->
         <activity

@@ -1,6 +1,6 @@
 # Privacy Policy — Minimalist Launcher
 
-_Last updated: 2026-09-24_
+_Last updated: 2026-12-11_
 
 Minimalist Launcher ("the app") is a home screen replacement for Android. This policy explains what data the app accesses and what it does with it.
 
@@ -21,6 +21,10 @@ Minimalist Launcher ("the app") is a home screen replacement for Android. This p
 ## Usage access
 
 Usage access is optional. The app asks for it only after explaining why, and you grant it yourself in Android settings. You can revoke it at any time in **Settings › Apps › Special app access › Usage access**. Without it, the launcher works normally but does not show screen time.
+
+## Gesture access (Accessibility service)
+
+Gesture access is optional and off until you turn it on. It uses Android's Accessibility API only to carry out home screen gestures you set up: locking the screen (for example with a double tap) and opening notifications or quick settings. The service does not read what is on your screen, does not see what you type, and does not collect, store or share any data. The app explains this before you turn it on, and you can turn it off at any time in **Settings › Accessibility › Minimalist Launcher gestures**.
 
 ## Children
 
