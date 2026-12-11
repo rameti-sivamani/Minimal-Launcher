@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -55,37 +57,31 @@ public class AppRepository {
      */
     @WorkerThread
     public List<AppInfo> getLaunchableApps(Collection<String> excludedPackages, boolean loadIcons) {
-        List<AppInfo> appList = new ArrayList<>();
+        return readLaunchableApps(excludedPackages, loadIcons, true);
+    }
 
-        Intent intent = new Intent(Intent.ACTION_MAIN, null);
-        intent.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> resolveInfoList = packageManager.queryIntentActivities(intent, 0);
-
-        List<String> added = new ArrayList<>();
-        for (ResolveInfo resolveInfo : resolveInfoList) {
-            String packageName = resolveInfo.activityInfo.packageName;
-
-            if (packageName.equals(context.getPackageName())
-                    || excludedPackages.contains(packageName)
-                    || added.contains(packageName)) {
+    @WorkerThread
+    List<AppInfo> readLaunchableApps(Collection<String> excludedPackages, boolean loadIcons,
+            boolean loadInstallTimes) {
+        List<AppInfo> apps = new ArrayList<>();
+        Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        Set<String> seen = new HashSet<>(excludedPackages);
+        seen.add(context.getPackageName());
+        for (ResolveInfo activity : packageManager.queryIntentActivities(intent, 0)) {
+            String pkg = activity.activityInfo.packageName;
+            if (!seen.add(pkg)) {
                 continue;
             }
-
-            ApplicationInfo applicationInfo = resolveInfo.activityInfo.applicationInfo;
-            boolean isSystemApp = (applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-
-            AppInfo app = new AppInfo(
-                    resolveInfo.loadLabel(packageManager).toString(),
-                    packageName,
-                    loadIcons ? resolveInfo.loadIcon(packageManager) : null,
-                    isSystemApp);
-            app.setInstallTime(getInstallTime(packageName));
-            appList.add(app);
-            added.add(packageName);
+            boolean system = (activity.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            AppInfo app = new AppInfo(activity.loadLabel(packageManager).toString(), pkg,
+                    loadIcons ? activity.loadIcon(packageManager) : null, system);
+            if (loadInstallTimes) {
+                app.setInstallTime(getInstallTime(pkg));
+            }
+            apps.add(app);
         }
-
-        Collections.sort(appList);
-        return appList;
+        Collections.sort(apps);
+        return apps;
     }
 
     /**
@@ -118,14 +114,14 @@ public class AppRepository {
      *
      * @return true if the app was started
      */
-    public boolean launchApp(String packageName) {
+    public boolean launchApp(android.app.Activity source, String packageName) {
         Intent launchIntent = packageManager.getLaunchIntentForPackage(packageName);
         if (launchIntent == null) {
             return false;
         }
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
-            context.startActivity(launchIntent);
+            source.startActivity(launchIntent);
         } catch (ActivityNotFoundException | SecurityException e) {
             Log.w(TAG, "Unable to launch " + packageName, e);
             return false;
@@ -171,7 +167,11 @@ public class AppRepository {
      * Get all launch counters for today
      */
     public LiveData<List<AppLaunchCounter>> getAllLaunchCounters() {
-        return launchCounterDao.getAllCounters(getTodayDate());
+        return getLaunchCounters(getTodayDate());
+    }
+
+    public LiveData<List<AppLaunchCounter>> getLaunchCounters(String date) {
+        return launchCounterDao.getAllCounters(date);
     }
 
     /**

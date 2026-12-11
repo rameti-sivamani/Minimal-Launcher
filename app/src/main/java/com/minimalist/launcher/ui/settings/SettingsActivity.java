@@ -18,7 +18,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.annotation.StringRes;
 
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.minimalist.launcher.BuildConfig;
 import com.minimalist.launcher.R;
 import com.minimalist.launcher.data.usage.ScreenTimeCalculator;
@@ -177,7 +176,7 @@ public class SettingsActivity extends AppCompatActivity {
     // ---------------------------------------------------------------------
 
     private void showSingleChoice(@StringRes int title, String[] options, int checked, OnChoice onChoice) {
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options, checked, (dialog, which) -> {
                     onChoice.onChoice(which);
@@ -201,10 +200,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void showAccentDialog() {
-        String[] names = new String[4];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = themeManager.getAccentName(i);
-        }
+        String[] names = themeManager.getAccentNames();
         showSingleChoice(R.string.accent_colour, names, themeManager.getAccentIndex(), which -> {
             themeManager.setAccentIndex(which);
             applyTheme();
@@ -251,7 +247,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void showUsageAccessDialog() {
         boolean granted = PermissionHelper.hasUsageStatsPermission(this);
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.usage_access_title)
                 .setMessage(granted ? R.string.usage_access_revoke_info : R.string.usage_access_disclosure)
                 .setPositiveButton(granted ? R.string.open_settings : R.string.grant_permission,
@@ -278,7 +274,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         if (appNames.isEmpty()) {
             refreshSummaries();
-            new MaterialAlertDialogBuilder(this)
+            ThemeStyler.dialog(this)
                     .setTitle(R.string.hidden_apps)
                     .setMessage(R.string.no_hidden_apps)
                     .setPositiveButton(android.R.string.ok, null)
@@ -287,7 +283,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
 
         boolean[] checked = new boolean[appNames.size()];
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.unhide_apps)
                 .setMultiChoiceItems(appNames.toArray(new String[0]), checked,
                         (dialog, which, isChecked) -> checked[which] = isChecked)
@@ -322,7 +318,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         if (labels.isEmpty()) {
             refreshSummaries();
-            new MaterialAlertDialogBuilder(this)
+            ThemeStyler.dialog(this)
                     .setTitle(R.string.app_time_limits)
                     .setMessage(R.string.app_limits_none)
                     .setPositiveButton(android.R.string.ok, null)
@@ -331,7 +327,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
 
         boolean[] checked = new boolean[labels.size()];
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.remove_limits)
                 .setMultiChoiceItems(labels.toArray(new String[0]), checked,
                         (dialog, which, isChecked) -> checked[which] = isChecked)
@@ -348,7 +344,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void showResetFavoritesDialog() {
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.reset_favorites)
                 .setMessage(R.string.reset_favorites_confirm)
                 .setPositiveButton(R.string.reset, (dialog, which) -> {

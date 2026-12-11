@@ -13,8 +13,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.minimalist.launcher.R;
 import com.minimalist.launcher.data.database.entities.FocusMode;
 import com.minimalist.launcher.data.focus.FocusSchedule;
@@ -81,7 +81,7 @@ public class FocusModeActivity extends AppCompatActivity {
                 getString(R.string.deep_work_option),
                 getString(R.string.custom_focus_mode_option)
         };
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.create_focus_mode)
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
@@ -97,7 +97,8 @@ public class FocusModeActivity extends AppCompatActivity {
      * Name + allowed-apps editor. {@code existing == null} creates a new mode.
      */
     private void showEditor(FocusMode existing) {
-        EditText nameInput = new EditText(this);
+        MaterialAlertDialogBuilder builder = ThemeStyler.dialog(this);
+        EditText nameInput = new EditText(builder.getContext());
         nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         nameInput.setHint(R.string.focus_mode_name_hint);
         nameInput.setSingleLine(true);
@@ -106,12 +107,12 @@ public class FocusModeActivity extends AppCompatActivity {
             nameInput.setSelection(nameInput.getText().length());
         }
 
-        FrameLayout container = new FrameLayout(this);
+        FrameLayout container = new FrameLayout(builder.getContext());
         int padding = getResources().getDimensionPixelSize(R.dimen.screen_padding_horizontal);
         container.setPadding(padding, padding / 2, padding, 0);
         container.addView(nameInput);
 
-        new MaterialAlertDialogBuilder(this)
+        builder
                 .setTitle(existing == null ? R.string.create_focus_mode : R.string.edit_focus_mode)
                 .setView(container)
                 .setPositiveButton(R.string.select_apps, (dialog, which) -> {
@@ -140,7 +141,7 @@ public class FocusModeActivity extends AppCompatActivity {
             checked[i] = selected.contains(apps.get(i).getPackageName());
         }
 
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(getString(R.string.allowed_apps_for, name))
                 .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton(R.string.save, (dialog, which) -> {
@@ -172,7 +173,7 @@ public class FocusModeActivity extends AppCompatActivity {
                 getString(R.string.schedule_none),
                 getString(R.string.schedule_set)
         };
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.schedule_title)
                 .setCancelable(false)
                 .setSingleChoiceItems(options, mode.isHasSchedule() ? 1 : 0, (dialog, which) -> {
@@ -224,7 +225,7 @@ public class FocusModeActivity extends AppCompatActivity {
         for (int i = 0; i < 7; i++) {
             checked[i] = current.contains(i + 1);
         }
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.schedule_days)
                 .setCancelable(false)
                 .setMultiChoiceItems(dayNames, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
@@ -252,7 +253,7 @@ public class FocusModeActivity extends AppCompatActivity {
     }
 
     private void showTimePicker(int titleRes, int minutesOfDay, OnTimePicked onPicked) {
-        TimePickerDialog dialog = new TimePickerDialog(this,
+        TimePickerDialog dialog = new TimePickerDialog(new ThemeManager(this).dialogContext(),
                 (view, hour, minute) -> onPicked.onPicked(hour * 60 + minute),
                 minutesOfDay / 60, minutesOfDay % 60,
                 android.text.format.DateFormat.is24HourFormat(this));
@@ -278,7 +279,7 @@ public class FocusModeActivity extends AppCompatActivity {
     }
 
     private void onDeleteClick(FocusMode focusMode) {
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.delete_focus_mode)
                 .setMessage(getString(R.string.delete_focus_mode_confirm, focusMode.getName()))
                 .setPositiveButton(R.string.confirm, (dialog, which) -> viewModel.deleteFocusMode(focusMode))

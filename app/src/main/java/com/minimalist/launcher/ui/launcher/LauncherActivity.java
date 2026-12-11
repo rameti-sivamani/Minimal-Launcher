@@ -46,6 +46,7 @@ import com.minimalist.launcher.utils.Prefs;
 import com.minimalist.launcher.utils.SwipeDetector;
 import com.minimalist.launcher.utils.SystemBars;
 import com.minimalist.launcher.utils.ThemeManager;
+import com.minimalist.launcher.utils.ThemeStyler;
 import com.minimalist.launcher.utils.Transitions;
 
 import java.util.Calendar;
@@ -224,7 +225,7 @@ public class LauncherActivity extends AppCompatActivity {
             prefs.edit().putBoolean(KEY_WAS_DEFAULT, isDefault).apply();
         }
         if (!isDefault && wasDefault && prefs.getBoolean(KEY_ONBOARDING_DONE, false)) {
-            new MaterialAlertDialogBuilder(this)
+            ThemeStyler.dialog(this)
                     .setTitle(R.string.default_lost_title)
                     .setMessage(R.string.default_lost_message)
                     .setPositiveButton(R.string.set_as_default, (dialog, which) -> promptSetAsDefaultLauncher())
@@ -261,7 +262,7 @@ public class LauncherActivity extends AppCompatActivity {
                 getString(R.string.move_down),
                 getString(R.string.remove_from_favorites)
         };
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(app.getAppName())
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
@@ -380,7 +381,8 @@ public class LauncherActivity extends AppCompatActivity {
     }
 
     private void editIntention() {
-        android.widget.EditText input = new android.widget.EditText(this);
+        MaterialAlertDialogBuilder builder = ThemeStyler.dialog(this);
+        android.widget.EditText input = new android.widget.EditText(builder.getContext());
         input.setHint(R.string.intention_hint);
         input.setSingleLine(false);
         input.setMaxLines(3);
@@ -390,12 +392,12 @@ public class LauncherActivity extends AppCompatActivity {
             input.setText(current);
             input.setSelection(current.length());
         }
-        android.widget.FrameLayout container = new android.widget.FrameLayout(this);
+        android.widget.FrameLayout container = new android.widget.FrameLayout(builder.getContext());
         int padding = getResources().getDimensionPixelSize(R.dimen.screen_padding_horizontal);
         container.setPadding(padding, padding / 2, padding, 0);
         container.addView(input);
 
-        new MaterialAlertDialogBuilder(this)
+        builder
                 .setTitle(R.string.intention_title)
                 .setView(container)
                 .setPositiveButton(R.string.save, (dialog, which) -> {
@@ -469,7 +471,7 @@ public class LauncherActivity extends AppCompatActivity {
         if (prefs.getBoolean(KEY_ONBOARDING_DONE, false)) {
             return;
         }
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.welcome_title)
                 .setMessage(R.string.welcome_message)
                 .setCancelable(false)
@@ -490,7 +492,7 @@ public class LauncherActivity extends AppCompatActivity {
             }
             return;
         }
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.usage_access_title)
                 .setMessage(R.string.usage_access_disclosure)
                 .setPositiveButton(R.string.grant_permission,
@@ -562,10 +564,7 @@ public class LauncherActivity extends AppCompatActivity {
         goalRing.setColors(themeManager.isDarkTheme() ? 0xFF2A2A2D : 0xFFD8CFC1, accent, textColor);
 
         // Accent-filled pill button
-        allAppsButton.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x33000000), rounded(accent, 26 * density), null));
-        allAppsButton.setTextColor(themeManager.getOnAccentColor());
-        allAppsButton.setTypeface(body);
+        ThemeStyler.accentButton(allAppsButton, themeManager);
 
         ((android.widget.ImageButton) findViewById(R.id.settings_button)).setColorFilter(secondaryTextColor);
         android.graphics.drawable.GradientDrawable lockShape = rounded(backgroundColor, 26 * density);

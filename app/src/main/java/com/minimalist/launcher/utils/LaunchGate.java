@@ -13,7 +13,13 @@ import com.minimalist.launcher.data.usage.ScreenTimeCalculator;
 import com.minimalist.launcher.data.wellbeing.WellbeingStore;
 import com.minimalist.launcher.ui.pause.PauseActivity;
 
+import androidx.activity.ComponentActivity;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
+import androidx.lifecycle.LifecycleOwner;
+
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,10 +40,29 @@ public final class LaunchGate {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    // Launch requests originate on the main thread. Leaving the screen cancels pending work.
+    private static final Map<ComponentActivity, Request> pending = new WeakHashMap<>();
+
+    private static final class Request implements LifecycleEventObserver {
+        @Override
+        public void onStateChanged(LifecycleOwner owner, Lifecycle.Event event) {
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_DESTROY) {
+                release((ComponentActivity) owner);
+            }
+        }
+
+        void release(ComponentActivity activity) {
+            if (pending.get(activity) == this) {
+                pending.remove(activity);
+                activity.getLifecycle().removeObserver(this);
+            }
+        }
+    }
+
     private LaunchGate() {
     }
 
-    public static void launch(Activity activity, AppRepository repository, String packageName,
+    public static void launch(ComponentActivity activity, AppRepository repository, String packageName,
             OnLaunched onLaunched) {
         LockInManager lockIn = new LockInManager(activity);
         if (!lockIn.isAllowed(packageName)) {
@@ -46,13 +71,21 @@ public final class LaunchGate {
             return;
         }
 
+        if (!activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
+                || pending.containsKey(activity)) {
+            return;
+        }
+        Request request = new Request();
+        pending.put(activity, request);
+        activity.getLifecycle().addObserver(request);
+
         final int limitMinutes = new AppLimitsManager(activity).getLimitMinutes(packageName);
         final boolean warningsEnabled = Prefs.warningsEnabled(activity);
         final int threshold = Prefs.warningThreshold(activity);
         final boolean pauseApp = new WellbeingStore(activity).isPauseApp(packageName);
 
         if (limitMinutes <= 0 && !warningsEnabled && !pauseApp) {
-            launchNow(activity, repository, packageName, onLaunched);
+            launchNow(activity, repository, packageName, onLaunched, request);
             return;
         }
 
@@ -71,15 +104,15 @@ public final class LaunchGate {
             final String appName = app != null ? app.getAppName() : packageName;
             final int launchCount = count;
             final long used = usedMillis;
-            MAIN.post(() -> decide(activity, repository, packageName, appName, onLaunched,
+            MAIN.post(() -> decide(request, activity, repository, packageName, appName, onLaunched,
                     limitMinutes, used, warningsEnabled, threshold, launchCount, pauseApp));
         });
     }
 
-    private static void decide(Activity activity, AppRepository repository, String packageName, String appName,
+    private static void decide(Request request, ComponentActivity activity, AppRepository repository, String packageName, String appName,
             OnLaunched onLaunched, int limitMinutes, long usedMillis,
             boolean warningsEnabled, int threshold, int launchCount, boolean pauseApp) {
-        if (activity.isFinishing() || activity.isDestroyed()) {
+        if (pending.get(activity) != request || activity.isFinishing() || activity.isDestroyed()) {
             return;
         }
 
@@ -95,9 +128,10 @@ public final class LaunchGate {
         }
 
         if (message == null) {
-            launchNow(activity, repository, packageName, onLaunched);
+            launchNow(activity, repository, packageName, onLaunched, request);
             return;
         }
+        MAIN.postDelayed(() -> request.release(activity), 800);
         PauseActivity.start(activity, packageName, appName, message);
         if (onLaunched != null) {
             onLaunched.onLaunched();
@@ -118,13 +152,15 @@ public final class LaunchGate {
         return text.toString();
     }
 
-    private static void launchNow(Activity activity, AppRepository repository, String packageName,
-            OnLaunched onLaunched) {
-        if (repository.launchApp(packageName)) {
+    private static void launchNow(ComponentActivity activity, AppRepository repository, String packageName,
+            OnLaunched onLaunched, Request request) {
+        if (repository.launchApp(activity, packageName)) {
+            MAIN.postDelayed(() -> request.release(activity), 800);
             if (onLaunched != null) {
                 onLaunched.onLaunched();
             }
         } else {
+            request.release(activity);
             Toast.makeText(activity, R.string.unable_to_open_app, Toast.LENGTH_SHORT).show();
         }
     }

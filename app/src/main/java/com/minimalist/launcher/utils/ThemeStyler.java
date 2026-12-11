@@ -1,6 +1,8 @@
 package com.minimalist.launcher.utils;
 
 import android.app.Activity;
+import android.content.Context;
+import android.graphics.Typeface;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -9,6 +11,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * Applies the current style (Aura, Mono, Paper) to common pieces of any screen, so every
@@ -17,6 +21,10 @@ import com.google.android.material.appbar.MaterialToolbar;
 public final class ThemeStyler {
 
     private ThemeStyler() {
+    }
+
+    public static MaterialAlertDialogBuilder dialog(Context context) {
+        return new MaterialAlertDialogBuilder(new ThemeManager(context).dialogContext());
     }
 
     /** Window/background, system bars and (optionally) the toolbar */
@@ -44,12 +52,18 @@ public final class ThemeStyler {
 
     /** Set the style's body typeface on every TextView under {@code view} */
     public static void applyBodyTypeface(View view, ThemeManager theme) {
+        applyBodyTypeface(view, theme.getBodyTypeface());
+    }
+
+    private static void applyBodyTypeface(View view, Typeface body) {
         if (view instanceof TextView) {
-            ((TextView) view).setTypeface(theme.getBodyTypeface());
+            TextView text = (TextView) view;
+            Typeface current = text.getTypeface();
+            text.setTypeface(body, current == null ? Typeface.NORMAL : current.getStyle());
         } else if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
-                applyBodyTypeface(group.getChildAt(i), theme);
+                applyBodyTypeface(group.getChildAt(i), body);
             }
         }
     }
@@ -73,10 +87,19 @@ public final class ThemeStyler {
     /** Outlined pill button (secondary action) */
     public static void outlineButton(TextView button, ThemeManager theme) {
         float density = button.getResources().getDisplayMetrics().density;
-        GradientDrawable shape = rounded(theme.getBackgroundColor(), 28 * density);
-        shape.setStroke(Math.round(density), theme.getSecondaryTextColor());
-        button.setBackground(new RippleDrawable(
-                ColorStateList.valueOf(theme.getSecondaryTextColor() & 0x33FFFFFF), shape, null));
+        ColorStateList ripple = ColorStateList.valueOf(theme.getSecondaryTextColor() & 0x33FFFFFF);
+        if (button instanceof MaterialButton) {
+            MaterialButton material = (MaterialButton) button;
+            material.setBackgroundTintList(ColorStateList.valueOf(theme.getBackgroundColor()));
+            material.setStrokeColor(ColorStateList.valueOf(theme.getSecondaryTextColor()));
+            material.setStrokeWidth(Math.round(density));
+            material.setCornerRadius(Math.round(28 * density));
+            material.setRippleColor(ripple);
+        } else {
+            GradientDrawable shape = rounded(theme.getBackgroundColor(), 28 * density);
+            shape.setStroke(Math.round(density), theme.getSecondaryTextColor());
+            button.setBackground(new RippleDrawable(ripple, shape, null));
+        }
         button.setTextColor(theme.getTextColor());
         button.setTypeface(theme.getBodyTypeface());
     }

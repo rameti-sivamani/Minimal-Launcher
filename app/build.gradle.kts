@@ -60,6 +60,13 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview.fast"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
