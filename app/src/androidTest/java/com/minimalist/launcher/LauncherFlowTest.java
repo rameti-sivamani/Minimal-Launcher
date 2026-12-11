@@ -12,7 +12,11 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
 
+import android.app.Activity;
 import android.app.Instrumentation;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+import com.minimalist.launcher.ui.applist.AppListActivity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -112,6 +116,27 @@ public class LauncherFlowTest {
         return SystemClock.elapsedRealtime() - start.get();
     }
 
+    private void awaitDrawerWindow() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        long deadline = SystemClock.elapsedRealtime() + 10_000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            java.util.concurrent.atomic.AtomicBoolean ready = new java.util.concurrent.atomic.AtomicBoolean();
+            instrumentation.runOnMainSync(() -> {
+                for (Activity activity : ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)) {
+                    if (activity instanceof AppListActivity && activity.hasWindowFocus()) {
+                        ready.set(true);
+                    }
+                }
+            });
+            if (ready.get()) {
+                return;
+            }
+            SystemClock.sleep(10);
+        }
+        throw new AssertionError("Drawer did not gain window focus");
+    }
+
     @Test
     public void repeatDrawerOpenAndSearchTimings() {
         try (ActivityScenario<LauncherActivity> home = ActivityScenario.launch(LauncherActivity.class)) {
@@ -121,6 +146,7 @@ public class LauncherFlowTest {
                     start.set(SystemClock.elapsedRealtime());
                     activity.findViewById(R.id.all_apps_button).performClick();
                 });
+                awaitDrawerWindow();
                 awaitDrawerRows(false);
                 long openMillis = SystemClock.elapsedRealtime() - start.get();
                 long noMatchMillis = queryToRowsMillis(NO_MATCH_QUERY, false);
