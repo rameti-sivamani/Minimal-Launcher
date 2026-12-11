@@ -84,8 +84,9 @@ public class PauseActivity extends AppCompatActivity {
             openButton.setEnabled(false);
             if (!new AppRepository(this).launchApp(this, packageName)) {
                 Toast.makeText(this, R.string.unable_to_open_app, Toast.LENGTH_SHORT).show();
+                finish();
             }
-            finish();
+            // On success the screen is noHistory, so it closes once the app is in front.
         });
 
         SystemBars.padForInsets(findViewById(R.id.pause_root), true, true);

@@ -86,6 +86,11 @@ public class AppAdapter extends ListAdapter<AppInfo, AppAdapter.AppViewHolder> {
         submitList(apps);
     }
 
+    /** Update app list and run {@code onCommitted} once the new rows are laid out. */
+    public void setApps(List<AppInfo> apps, Runnable onCommitted) {
+        submitList(apps, onCommitted);
+    }
+
     /**
      * Update icon visibility and theme colors in one pass
      */

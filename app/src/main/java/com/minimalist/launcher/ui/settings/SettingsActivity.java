@@ -20,10 +20,16 @@ import androidx.annotation.StringRes;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.minimalist.launcher.BuildConfig;
 import com.minimalist.launcher.R;
+import com.minimalist.launcher.data.gestures.Gesture;
+import com.minimalist.launcher.data.gestures.GestureAction;
+import com.minimalist.launcher.data.model.AppInfo;
+import com.minimalist.launcher.data.repository.AppRepository;
 import com.minimalist.launcher.data.usage.ScreenTimeCalculator;
 import com.minimalist.launcher.data.wellbeing.WellbeingStore;
+import com.minimalist.launcher.service.LauncherAccessibilityService;
 import com.minimalist.launcher.ui.focus.FocusModeActivity;
 import com.minimalist.launcher.ui.usage.UsageActivity;
+import com.minimalist.launcher.utils.AccessibilityDisclosure;
 import com.minimalist.launcher.utils.AppLimitsManager;
 import com.minimalist.launcher.utils.CrashLog;
 import com.minimalist.launcher.utils.FavoritesHelper;
@@ -100,6 +106,14 @@ public class SettingsActivity extends AppCompatActivity {
         onClick(R.id.focus_modes_setting,
                 () -> startActivity(new Intent(this, FocusModeActivity.class)));
 
+        // Gestures
+        onClick(R.id.gesture_swipe_up_setting, () -> showGestureDialog(Gesture.SWIPE_UP, R.string.gesture_swipe_up));
+        onClick(R.id.gesture_swipe_down_setting, () -> showGestureDialog(Gesture.SWIPE_DOWN, R.string.gesture_swipe_down));
+        onClick(R.id.gesture_swipe_left_setting, () -> showGestureDialog(Gesture.SWIPE_LEFT, R.string.gesture_swipe_left));
+        onClick(R.id.gesture_swipe_right_setting, () -> showGestureDialog(Gesture.SWIPE_RIGHT, R.string.gesture_swipe_right));
+        onClick(R.id.gesture_double_tap_setting, () -> showGestureDialog(Gesture.DOUBLE_TAP, R.string.gesture_double_tap));
+        onClick(R.id.gesture_access_setting, () -> AccessibilityDisclosure.show(this));
+
         // Apps
         onClick(R.id.app_sorting_setting, this::showSortingDialog);
         onClick(R.id.hidden_apps_setting, this::showHiddenAppsDialog);
@@ -148,6 +162,14 @@ public class SettingsActivity extends AppCompatActivity {
         int limited = limitsManager.getLimitedAppCount();
         setSummary(R.id.app_limits_summary, limited == 0 ? getString(R.string.app_limits_none)
                 : getResources().getQuantityString(R.plurals.apps_limited, limited, limited));
+
+        setSummary(R.id.gesture_swipe_up_summary, gestureSummary(Gesture.SWIPE_UP));
+        setSummary(R.id.gesture_swipe_down_summary, gestureSummary(Gesture.SWIPE_DOWN));
+        setSummary(R.id.gesture_swipe_left_summary, gestureSummary(Gesture.SWIPE_LEFT));
+        setSummary(R.id.gesture_swipe_right_summary, gestureSummary(Gesture.SWIPE_RIGHT));
+        setSummary(R.id.gesture_double_tap_summary, gestureSummary(Gesture.DOUBLE_TAP));
+        setSummary(R.id.gesture_access_summary, getString(LauncherAccessibilityService.isRunning()
+                ? R.string.gesture_access_on : R.string.gesture_access_off));
 
         setSummary(R.id.app_sorting_summary, getResources().getStringArray(R.array.sort_orders)[Prefs.sortOrder(this)]);
         int hidden = hiddenAppsManager.getHiddenCount();
@@ -229,6 +251,77 @@ public class SettingsActivity extends AppCompatActivity {
     private void showSortingDialog() {
         showSingleChoice(R.string.app_sorting, getResources().getStringArray(R.array.sort_orders),
                 Prefs.sortOrder(this), which -> prefs.edit().putInt(Prefs.KEY_APP_SORT_ORDER, which).apply());
+    }
+
+    // ---------------------------------------------------------------------
+    // Gestures
+    // ---------------------------------------------------------------------
+
+    private String gestureSummary(Gesture gesture) {
+        GestureAction action = Prefs.gestureAction(this, gesture);
+        String label;
+        if (action == GestureAction.OPEN_APP) {
+            String packageName = Prefs.gestureApp(this, gesture);
+            label = getString(R.string.gesture_open_app_summary, appLabel(packageName));
+        } else {
+            label = getResources().getStringArray(R.array.gesture_actions)[action.ordinal()];
+        }
+        if (action.needsAccessibility() && !LauncherAccessibilityService.isRunning()) {
+            return getString(R.string.gesture_needs_access, label);
+        }
+        return label;
+    }
+
+    private String appLabel(String packageName) {
+        if (packageName == null) {
+            return "";
+        }
+        try {
+            PackageManager pm = getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            return packageName;
+        }
+    }
+
+    /** Options follow GestureAction's order, which matches R.array.gesture_actions */
+    private void showGestureDialog(Gesture gesture, @StringRes int title) {
+        GestureAction current = Prefs.gestureAction(this, gesture);
+        showSingleChoice(title, getResources().getStringArray(R.array.gesture_actions), current.ordinal(), which -> {
+            GestureAction chosen = GestureAction.values()[which];
+            if (chosen == GestureAction.OPEN_APP) {
+                showGestureAppPicker(gesture);
+                return;
+            }
+            Prefs.setGestureAction(this, gesture, chosen, null);
+            if (chosen.needsAccessibility() && !LauncherAccessibilityService.isRunning()) {
+                AccessibilityDisclosure.show(this);
+            }
+        });
+    }
+
+    private void showGestureAppPicker(Gesture gesture) {
+        new Thread(() -> {
+            List<AppInfo> apps = new AppRepository(this).getLaunchableApps(new ArrayList<>(), false);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                String[] names = new String[apps.size()];
+                for (int i = 0; i < apps.size(); i++) {
+                    names[i] = apps.get(i).getAppName();
+                }
+                ThemeStyler.dialog(this)
+                        .setTitle(R.string.gesture_pick_app)
+                        .setItems(names, (dialog, which) -> {
+                            Prefs.setGestureAction(this, gesture, GestureAction.OPEN_APP,
+                                    apps.get(which).getPackageName());
+                            refreshSummaries();
+                        })
+                        .setNegativeButton(R.string.cancel, null)
+                        .show();
+            });
+        }, "gesture-app-picker").start();
     }
 
     private void showThresholdDialog() {

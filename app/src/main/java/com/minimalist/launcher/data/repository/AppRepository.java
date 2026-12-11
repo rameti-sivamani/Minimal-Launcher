@@ -1,14 +1,18 @@
 package com.minimalist.launcher.data.repository;
 
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.LauncherApps;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.Process;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 import androidx.lifecycle.LiveData;
 
@@ -110,24 +114,73 @@ public class AppRepository {
     }
 
     /**
-     * Launch an app and count the launch.
+     * Launch an app the same way Android's own launchers do, and count the launch.
+     * <p>
+     * The launch intent must match the one other launchers, Recents and the system use
+     * (ACTION_MAIN + CATEGORY_LAUNCHER + component, no package). If it differs, Android
+     * treats it as a different request and stacks a second copy of the app's start screen
+     * on top of its existing task instead of bringing the task back. Apps with their own
+     * lock screen (e.g. WhatsApp's fingerprint lock) then get stuck on that second start
+     * screen after unlocking. {@link PackageManager#getLaunchIntentForPackage} sets the
+     * package, so it is not used for launching.
      *
      * @return true if the app was started
      */
     public boolean launchApp(android.app.Activity source, String packageName) {
-        Intent launchIntent = packageManager.getLaunchIntentForPackage(packageName);
-        if (launchIntent == null) {
+        ComponentName component = resolveLauncherActivity(packageName);
+        if (component == null) {
             return false;
         }
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        try {
-            source.startActivity(launchIntent);
-        } catch (ActivityNotFoundException | SecurityException e) {
-            Log.w(TAG, "Unable to launch " + packageName, e);
-            return false;
+
+        boolean started = false;
+        LauncherApps launcherApps = context.getSystemService(LauncherApps.class);
+        if (launcherApps != null) {
+            try {
+                launcherApps.startMainActivity(component, Process.myUserHandle(), null, null);
+                started = true;
+            } catch (ActivityNotFoundException | SecurityException | IllegalStateException e) {
+                Log.w(TAG, "LauncherApps could not start " + component, e);
+            }
         }
-        incrementLaunchCounter(packageName);
-        return true;
+        if (!started) {
+            try {
+                source.startActivity(createLaunchIntent(component));
+                started = true;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                Log.w(TAG, "Unable to launch " + packageName, e);
+            }
+        }
+        if (started) {
+            incrementLaunchCounter(packageName);
+        }
+        return started;
+    }
+
+    /**
+     * The same intent Android's launchers use: no package, only the component
+     */
+    public static Intent createLaunchIntent(ComponentName component) {
+        Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.addCategory(Intent.CATEGORY_LAUNCHER);
+        intent.setComponent(component);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        return intent;
+    }
+
+    /**
+     * The app's home-screen (CATEGORY_LAUNCHER) activity, or null if it has none
+     */
+    @Nullable
+    public ComponentName resolveLauncherActivity(String packageName) {
+        Intent query = new Intent(Intent.ACTION_MAIN);
+        query.addCategory(Intent.CATEGORY_LAUNCHER);
+        query.setPackage(packageName);
+        List<ResolveInfo> matches = packageManager.queryIntentActivities(query, 0);
+        if (matches.isEmpty()) {
+            return null;
+        }
+        ResolveInfo first = matches.get(0);
+        return new ComponentName(first.activityInfo.packageName, first.activityInfo.name);
     }
 
     private void incrementLaunchCounter(String packageName) {
