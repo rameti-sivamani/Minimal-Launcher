@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
+import android.view.ContextThemeWrapper;
 
 import com.minimalist.launcher.R;
 
@@ -27,10 +28,12 @@ public class ThemeManager {
     // v1 key: 0 OLED black, 1 dark gray, 2 light, 3 auto
     private static final String KEY_LEGACY_THEME = "selected_theme";
 
-    /** Accents for the dark styles (bright) and for Paper (deep, readable on cream) */
-    private static final int[] DARK_ACCENTS = { 0xFFC6FF3D, 0xFFFF7A45, 0xFF8FB8FF, 0xFFF7A8FF };
-    private static final int[] PAPER_ACCENTS = { 0xFF8A4B2A, 0xFF2F5D50, 0xFF2B4C7E, 0xFF8E3B5F };
-    private static final int MONO_DEFAULT_ACCENT = 0xFFF2F2EE;
+    private static final int[] DARK_ACCENTS = { R.color.lime, R.color.tangerine, R.color.sky, R.color.orchid };
+    private static final int[] PAPER_ACCENTS = { R.color.rust, R.color.forest, R.color.ink, R.color.plum };
+    private static final int[] DARK_DIALOG_ACCENTS = { R.style.LauncherDialogAccent_Lime, R.style.LauncherDialogAccent_Tangerine,
+            R.style.LauncherDialogAccent_Sky, R.style.LauncherDialogAccent_Orchid };
+    private static final int[] PAPER_DIALOG_ACCENTS = { R.style.LauncherDialogAccent_Rust, R.style.LauncherDialogAccent_Forest,
+            R.style.LauncherDialogAccent_Ink, R.style.LauncherDialogAccent_Plum };
 
     private final SharedPreferences prefs;
     private final Context context;
@@ -61,7 +64,8 @@ public class ThemeManager {
     }
 
     public int getAccentIndex() {
-        return prefs.getInt(KEY_ACCENT, 0);
+        int index = prefs.getInt(KEY_ACCENT, 0);
+        return index >= 0 && index < DARK_ACCENTS.length ? index : 0;
     }
 
     public void setAccentIndex(int index) {
@@ -70,7 +74,11 @@ public class ThemeManager {
 
     /** The four accent choices for the style in effect now */
     public int[] getAccentOptions() {
-        return getEffectiveTheme() == STYLE_PAPER ? PAPER_ACCENTS.clone() : DARK_ACCENTS.clone();
+        int[] colors = new int[DARK_ACCENTS.length];
+        for (int i = 0; i < colors.length; i++) {
+            colors[i] = accentColorAt(i);
+        }
+        return colors;
     }
 
     /** The style in effect right now (resolves Auto) */
@@ -99,11 +107,11 @@ public class ThemeManager {
     public int getBackgroundColor() {
         switch (getEffectiveTheme()) {
             case STYLE_PAPER:
-                return 0xFFEFE9DF;
+                return context.getColor(R.color.paper_background);
             case STYLE_MONO:
-                return 0xFF000000;
+                return context.getColor(R.color.mono_background);
             default:
-                return 0xFF0B0B0C;
+                return context.getColor(R.color.aura_background);
         }
     }
 
@@ -111,44 +119,66 @@ public class ThemeManager {
     public int getSurfaceColor() {
         switch (getEffectiveTheme()) {
             case STYLE_PAPER:
-                return 0xFFE4DCCE;
+                return context.getColor(R.color.paper_surface);
             case STYLE_MONO:
-                return 0xFF111111;
+                return context.getColor(R.color.mono_surface);
             default:
-                return 0xFF18181A;
+                return context.getColor(R.color.aura_surface);
         }
     }
 
     public int getTextColor() {
-        return getEffectiveTheme() == STYLE_PAPER ? 0xFF27241F : 0xFFF4F4F0;
+        return getEffectiveTheme() == STYLE_PAPER ? context.getColor(R.color.paper_text) : context.getColor(R.color.dark_text);
     }
 
     public int getSecondaryTextColor() {
         switch (getEffectiveTheme()) {
             case STYLE_PAPER:
-                return 0xFF5E574D;
+                return context.getColor(R.color.paper_secondary);
             case STYLE_MONO:
-                return 0xFF9A9A94;
+                return context.getColor(R.color.mono_secondary);
             default:
-                return 0xFFA3A39E;
+                return context.getColor(R.color.aura_secondary);
         }
     }
 
     public int getAccentColor() {
+        return accentColorAt(getAccentIndex());
+    }
+
+    private int accentColorAt(int index) {
         int style = getEffectiveTheme();
-        int index = Math.max(0, Math.min(getAccentIndex(), 3));
         if (style == STYLE_PAPER) {
-            return PAPER_ACCENTS[index];
+            return context.getColor(PAPER_ACCENTS[index]);
         }
         if (style == STYLE_MONO && index == 0) {
-            return MONO_DEFAULT_ACCENT; // Mono stays monochrome unless a colour is picked
+            return context.getColor(R.color.chalk); // Mono stays monochrome unless a colour is picked
         }
-        return DARK_ACCENTS[index];
+        return context.getColor(DARK_ACCENTS[index]);
     }
 
     /** Text drawn on top of the accent colour */
     public int getOnAccentColor() {
-        return getEffectiveTheme() == STYLE_PAPER ? 0xFFFFFFFF : 0xFF0B0B0C;
+        return getEffectiveTheme() == STYLE_PAPER ? context.getColor(R.color.white) : context.getColor(R.color.aura_background);
+    }
+
+    /** Give Material and platform dialogs the same surface, text and accent as the launching screen. */
+    public Context dialogContext() {
+        int style = getEffectiveTheme();
+        int base = R.style.LauncherDialogAura;
+        int accent = DARK_DIALOG_ACCENTS[getAccentIndex()];
+        if (style == STYLE_PAPER) {
+            base = R.style.LauncherDialogPaper;
+            accent = PAPER_DIALOG_ACCENTS[getAccentIndex()];
+        } else if (style == STYLE_MONO) {
+            base = R.style.LauncherDialogMono;
+            if (getAccentIndex() == 0) {
+                accent = R.style.LauncherDialogAccent_Chalk;
+            }
+        }
+        ContextThemeWrapper wrapper = new ContextThemeWrapper(context, base);
+        wrapper.getTheme().applyStyle(accent, true);
+        return wrapper;
     }
 
     // ---------------------------------------------------------------------
@@ -191,9 +221,18 @@ public class ThemeManager {
         return style >= 0 && style < names.length ? names[style] : names[STYLE_AURA];
     }
 
-    public String getAccentName(int index) {
+    public String[] getAccentNames() {
+        int style = getEffectiveTheme();
         String[] names = context.getResources().getStringArray(
-                getEffectiveTheme() == STYLE_PAPER ? R.array.accents_paper : R.array.accents_dark);
+                style == STYLE_PAPER ? R.array.accents_paper : R.array.accents_dark);
+        if (style == STYLE_MONO) {
+            names[0] = context.getString(R.string.accent_chalk);
+        }
+        return names;
+    }
+
+    public String getAccentName(int index) {
+        String[] names = getAccentNames();
         return index >= 0 && index < names.length ? names[index] : names[0];
     }
 }

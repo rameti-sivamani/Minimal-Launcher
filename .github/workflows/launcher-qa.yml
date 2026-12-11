@@ -28,6 +28,18 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           sudo rm -rf /usr/local/lib/android/sdk/ndk /usr/share/dotnet
+      - name: Check out pre-change drawer for the Android 15 timing comparison
+        if: matrix.api == 35
+        uses: actions/checkout@v4
+        with:
+          ref: 0bbff116e1ce8a316247b6d0ab53987b77de8459
+          path: .qa-baseline
+      - name: Build baseline timing scenario
+        if: matrix.api == 35
+        run: |
+          test_file=app/src/androidTest/java/com/minimalist/launcher/LauncherFlowTest.java
+          cp "$test_file" ".qa-baseline/$test_file"
+          ./.qa-baseline/gradlew -p .qa-baseline assembleDebug assembleDebugAndroidTest
       - name: Run end-to-end tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -38,7 +50,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -feature -Vulkan
           script: |
+            if [ -d .qa-baseline ]; then ./.qa-baseline/gradlew -p .qa-baseline connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.minimalist.launcher.LauncherFlowTest#repeatDrawerOpenAndSearchTimings' && adb logcat -d -s LauncherTiming:I && adb logcat -c; fi
             ./gradlew connectedDebugAndroidTest
+            adb logcat -d -s LauncherTiming:I
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -e class 'com.minimalist.launcher.LauncherFlowTest#unmatchedSearchClearsDrawerAndClearingQueryRestoresApps' com.minimalist.launcher.debug.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/returning-user.txt"

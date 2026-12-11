@@ -56,7 +56,13 @@ public class AppListActivity extends AppCompatActivity {
     private FavoritesHelper favoritesHelper;
     private SwipeDetector swipeDetector;
     private AppLimitsManager limitsManager;
-    private BroadcastReceiver packageChangeReceiver;
+    private String pendingSubmit;
+    private final BroadcastReceiver clockChange = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            viewModel.refreshTime();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,16 +87,17 @@ public class AppListActivity extends AppCompatActivity {
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
             public boolean onQueryTextSubmit(String query) {
-                // Enter opens the top result - fast type-to-launch
-                List<AppInfo> apps = viewModel.getFilteredApps().getValue();
-                if (apps != null && !apps.isEmpty()) {
-                    onAppClick(apps.get(0));
-                }
+                pendingSubmit = null;
+                viewModel.refreshTime();
+                viewModel.setSearchQuery(query);
+                pendingSubmit = query;
+                submitIfReady(viewModel.getFilteredApps().getValue());
                 return true;
             }
 
             @Override
             public boolean onQueryTextChange(String newText) {
+                pendingSubmit = null;
                 viewModel.setSearchQuery(newText);
                 return true;
             }
@@ -98,12 +105,11 @@ public class AppListActivity extends AppCompatActivity {
 
         viewModel.getFilteredApps().observe(this, apps -> {
             adapter.setApps(apps);
-            emptyStateText.setVisibility(apps.isEmpty() ? View.VISIBLE : View.GONE);
+            emptyStateText.setVisibility(apps != null && apps.isEmpty() ? View.VISIBLE : View.GONE);
+            submitIfReady(apps);
         });
-        viewModel.getLaunchCounters().observe(this, viewModel::setLaunchCounters);
 
         setupSwipeGesture();
-        registerPackageChangeReceiver();
     }
 
     @Override
@@ -122,10 +128,35 @@ public class AppListActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (packageChangeReceiver != null) {
-            unregisterReceiver(packageChangeReceiver);
+    protected void onStart() {
+        super.onStart();
+        IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
+        time.addAction(Intent.ACTION_TIME_CHANGED);
+        time.addAction(Intent.ACTION_DATE_CHANGED);
+        time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        ContextCompat.registerReceiver(this, clockChange, time, ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    @Override
+    protected void onPause() {
+        pendingSubmit = null;
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        unregisterReceiver(clockChange);
+        super.onStop();
+    }
+
+    private void submitIfReady(List<AppInfo> matches) {
+        if (pendingSubmit == null || matches == null) {
+            return;
+        }
+        String submitted = pendingSubmit;
+        pendingSubmit = null;
+        if (submitted.contentEquals(searchView.getQuery()) && !matches.isEmpty()) {
+            onAppClick(matches.get(0));
         }
     }
 
@@ -134,6 +165,9 @@ public class AppListActivity extends AppCompatActivity {
     // ---------------------------------------------------------------------
 
     private void onAppClick(AppInfo app) {
+        if (!viewModel.canSelect(app)) {
+            return;
+        }
         LaunchGate.launch(this, viewModel.getAppRepository(), app.getPackageName(), this::finish);
     }
 
@@ -142,6 +176,9 @@ public class AppListActivity extends AppCompatActivity {
     // ---------------------------------------------------------------------
 
     private void onAppLongClick(AppInfo app) {
+        if (!viewModel.canSelect(app)) {
+            return;
+        }
         final boolean isFavorite = favoritesHelper.isFavorite(app.getPackageName());
         final List<String> labels = new ArrayList<>();
         final List<Runnable> actions = new ArrayList<>();
@@ -173,7 +210,7 @@ public class AppListActivity extends AppCompatActivity {
         labels.add(getString(R.string.hide_app));
         actions.add(() -> hideApp(app));
 
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(app.getAppName())
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
                 .show();
@@ -191,7 +228,7 @@ public class AppListActivity extends AppCompatActivity {
                 checked = i;
             }
         }
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder builder = ThemeStyler.dialog(this)
                 .setTitle(getString(R.string.daily_time_limit_for, app.getAppName()))
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     limitsManager.setLimitMinutes(app.getPackageName(), options[which]);
@@ -210,7 +247,7 @@ public class AppListActivity extends AppCompatActivity {
             Toast.makeText(this, getString(R.string.added_to_favorites, app.getAppName()),
                     Toast.LENGTH_SHORT).show();
         } else {
-            new MaterialAlertDialogBuilder(this)
+            ThemeStyler.dialog(this)
                     .setTitle(R.string.favorites_full_title)
                     .setMessage(getString(R.string.favorites_full_message, favoritesHelper.getMaxFavorites()))
                     .setPositiveButton(android.R.string.ok, null)
@@ -230,7 +267,7 @@ public class AppListActivity extends AppCompatActivity {
 
     private void uninstallApp(AppInfo app) {
         if (app.isSystemApp()) {
-            new MaterialAlertDialogBuilder(this)
+            ThemeStyler.dialog(this)
                     .setTitle(R.string.system_app_warning)
                     .setMessage(getString(R.string.system_app_message, app.getAppName()))
                     .setPositiveButton(R.string.app_info, (dialog, which) -> openAppInfo(app))
@@ -248,7 +285,7 @@ public class AppListActivity extends AppCompatActivity {
     }
 
     private void hideApp(AppInfo app) {
-        new MaterialAlertDialogBuilder(this)
+        ThemeStyler.dialog(this)
                 .setTitle(R.string.hide_app)
                 .setMessage(getString(R.string.hide_app_message, app.getAppName()))
                 .setPositiveButton(R.string.hide, (dialog, which) -> {
@@ -264,22 +301,6 @@ public class AppListActivity extends AppCompatActivity {
     // ---------------------------------------------------------------------
     // Package changes, gestures, theme
     // ---------------------------------------------------------------------
-
-    private void registerPackageChangeReceiver() {
-        packageChangeReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                viewModel.forceReloadApps();
-            }
-        };
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Intent.ACTION_PACKAGE_ADDED);
-        filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
-        filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
-        filter.addDataScheme("package");
-        // System broadcasts are still delivered to non-exported receivers
-        ContextCompat.registerReceiver(this, packageChangeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
-    }
 
     private void setupSwipeGesture() {
         swipeDetector = new SwipeDetector(this, getWindow().getDecorView(), direction -> {

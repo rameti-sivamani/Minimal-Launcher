@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aura_background">#0B0B0C</color>
+    <color name="aura_surface">#18181A</color>
+    <color name="dark_text">#F4F4F0</color>
+    <color name="aura_secondary">#A3A39E</color>
+    <color name="mono_background">#000000</color>
+    <color name="mono_surface">#111111</color>
+    <color name="mono_secondary">#9A9A94</color>
+    <color name="paper_background">#EFE9DF</color>
+    <color name="paper_surface">#E4DCCE</color>
+    <color name="paper_text">#27241F</color>
+    <color name="paper_secondary">#5E574D</color>
+    <color name="lime">#C6FF3D</color>
+    <color name="tangerine">#FF7A45</color>
+    <color name="sky">#8FB8FF</color>
+    <color name="orchid">#F7A8FF</color>
+    <color name="rust">#8A4B2A</color>
+    <color name="forest">#2F5D50</color>
+    <color name="ink">#2B4C7E</color>
+    <color name="plum">#8E3B5F</color>
+    <color name="chalk">#F2F2EE</color>
+
+    <style name="LauncherDialogAura" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorSurface">@color/aura_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/aura_surface</item>
+        <item name="colorOnSurface">@color/dark_text</item>
+        <item name="colorOnSurfaceVariant">@color/aura_secondary</item>
+        <item name="colorOnPrimary">@color/aura_background</item>
+        <item name="android:textColorPrimary">@color/dark_text</item>
+        <item name="android:textColorSecondary">@color/aura_secondary</item>
+    </style>
+
+    <style name="LauncherDialogMono" parent="LauncherDialogAura">
+        <item name="colorSurface">@color/mono_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/mono_surface</item>
+        <item name="colorOnSurfaceVariant">@color/mono_secondary</item>
+        <item name="android:textColorSecondary">@color/mono_secondary</item>
+    </style>
+
+    <style name="LauncherDialogPaper" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorSurface">@color/paper_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/paper_surface</item>
+        <item name="colorOnSurface">@color/paper_text</item>
+        <item name="colorOnSurfaceVariant">@color/paper_secondary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:textColorPrimary">@color/paper_text</item>
+        <item name="android:textColorSecondary">@color/paper_secondary</item>
+    </style>
+
+    <style name="LauncherDialogAccent" parent="">
+        <item name="colorAccent">?attr/colorPrimary</item>
+        <item name="android:colorAccent">?attr/colorPrimary</item>
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+        <item name="android:colorControlActivated">?attr/colorPrimary</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Lime">
+        <item name="colorPrimary">@color/lime</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Tangerine">
+        <item name="colorPrimary">@color/tangerine</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Sky">
+        <item name="colorPrimary">@color/sky</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Orchid">
+        <item name="colorPrimary">@color/orchid</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Rust">
+        <item name="colorPrimary">@color/rust</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Forest">
+        <item name="colorPrimary">@color/forest</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Ink">
+        <item name="colorPrimary">@color/ink</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Plum">
+        <item name="colorPrimary">@color/plum</item>
+    </style>
+
+    <style name="LauncherDialogAccent.Chalk">
+        <item name="colorPrimary">@color/chalk</item>
+    </style>
+</resources>

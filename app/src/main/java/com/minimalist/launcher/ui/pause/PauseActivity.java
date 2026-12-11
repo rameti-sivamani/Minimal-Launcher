@@ -3,13 +3,12 @@ package com.minimalist.launcher.ui.pause;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,6 +19,7 @@ import com.minimalist.launcher.data.repository.AppRepository;
 import com.minimalist.launcher.data.wellbeing.WellbeingStore;
 import com.minimalist.launcher.utils.SystemBars;
 import com.minimalist.launcher.utils.ThemeManager;
+import com.minimalist.launcher.utils.ThemeStyler;
 
 /**
  * A short breathing pause before a distracting app opens.
@@ -80,7 +80,9 @@ public class PauseActivity extends AppCompatActivity {
             if (!canOpen) {
                 return;
             }
-            if (!new AppRepository(this).launchApp(packageName)) {
+            canOpen = false;
+            openButton.setEnabled(false);
+            if (!new AppRepository(this).launchApp(this, packageName)) {
                 Toast.makeText(this, R.string.unable_to_open_app, Toast.LENGTH_SHORT).show();
             }
             finish();
@@ -111,7 +113,7 @@ public class PauseActivity extends AppCompatActivity {
             circle.setText(String.valueOf(secondsLeft));
             headline.setText(secondsLeft > COUNTDOWN_SECONDS / 2 ? R.string.pause_breathe_in : R.string.pause_breathe_out);
             openButton.setText(getString(R.string.pause_open_in, secondsLeft));
-            openButton.setAlpha(0.45f);
+            openButton.setEnabled(false);
             secondsLeft--;
             handler.postDelayed(this::tick, 1000);
         } else {
@@ -119,21 +121,20 @@ public class PauseActivity extends AppCompatActivity {
             circle.setText("");
             headline.setText(R.string.pause_still_want);
             openButton.setText(getString(R.string.pause_open, appName));
-            openButton.setAlpha(1f);
+            openButton.setEnabled(true);
         }
     }
 
     private void applyTheme() {
         ThemeManager theme = new ThemeManager(this);
-        int bg = theme.getBackgroundColor();
         int text = theme.getTextColor();
         int secondary = theme.getSecondaryTextColor();
         int accent = theme.getAccentColor();
         float density = getResources().getDisplayMetrics().density;
 
-        SystemBars.apply(this, theme.isDarkTheme());
-        getWindow().getDecorView().setBackgroundColor(bg);
-        findViewById(R.id.pause_root).setBackgroundColor(bg);
+        View root = findViewById(R.id.pause_root);
+        ThemeStyler.applyScreen(this, theme, root, null);
+        ThemeStyler.applyBodyTypeface(root, theme);
 
         ((TextView) findViewById(R.id.pause_opening)).setTextColor(secondary);
         headline.setTextColor(text);
@@ -155,23 +156,10 @@ public class PauseActivity extends AppCompatActivity {
         glow.setColors(new int[] { (accent & 0x00FFFFFF) | 0x40000000, (accent & 0x00FFFFFF) });
         findViewById(R.id.pause_glow).setBackground(glow);
 
-        TextView close = findViewById(R.id.pause_close);
-        close.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000), pill(accent, 0, density), null));
-        close.setTextColor(theme.getOnAccentColor());
-
-        openButton.setBackground(new RippleDrawable(ColorStateList.valueOf(secondary & 0x33FFFFFF),
-                pill(bg, secondary, density), null));
-        openButton.setTextColor(text);
-    }
-
-    private static GradientDrawable pill(int fill, int stroke, float density) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(28 * density);
-        if (stroke != 0) {
-            shape.setStroke(Math.round(density), stroke);
-        }
-        return shape;
+        ThemeStyler.accentButton(findViewById(R.id.pause_close), theme);
+        ThemeStyler.outlineButton(openButton, theme);
+        openButton.setTextColor(new android.content.res.ColorStateList(
+                new int[][] { { -android.R.attr.state_enabled }, {} }, new int[] { secondary, text }));
     }
 
     @Override

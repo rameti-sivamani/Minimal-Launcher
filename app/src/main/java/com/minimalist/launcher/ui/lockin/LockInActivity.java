@@ -16,7 +16,6 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.minimalist.launcher.R;
 import com.minimalist.launcher.data.model.AppInfo;
 import com.minimalist.launcher.data.repository.AppRepository;
@@ -193,7 +192,7 @@ public class LockInActivity extends AppCompatActivity {
                     labels[i] = apps.get(i).getAppName();
                     checked[i] = allowedApps.contains(apps.get(i).getPackageName());
                 }
-                new MaterialAlertDialogBuilder(this)
+                ThemeStyler.dialog(this)
                         .setTitle(R.string.lock_in_allowed_apps)
                         .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
                         .setPositiveButton(R.string.save, (dialog, which) -> {
@@ -266,7 +265,7 @@ public class LockInActivity extends AppCompatActivity {
         endButton.setOnClickListener(v -> {
             AccessibilityManager accessibility = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
             if (accessibility != null && accessibility.isTouchExplorationEnabled()) {
-                new MaterialAlertDialogBuilder(this)
+                ThemeStyler.dialog(this)
                         .setTitle(R.string.lock_in_end_confirm)
                         .setPositiveButton(R.string.confirm, (d, w) -> endAfterHold.run())
                         .setNegativeButton(R.string.cancel, null)

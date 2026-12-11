@@ -7,22 +7,39 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.minimalist.launcher.R;
 import com.minimalist.launcher.data.model.AppInfo;
 import com.minimalist.launcher.data.usage.ScreenTimeCalculator;
 
-import java.util.ArrayList;
+import java.util.Objects;
 import java.util.List;
 
 /**
  * Adapter for displaying apps in RecyclerView
  * Shows app name (text-based) with optional icon and launch counter
  */
-public class AppAdapter extends RecyclerView.Adapter<AppAdapter.AppViewHolder> {
+public class AppAdapter extends ListAdapter<AppInfo, AppAdapter.AppViewHolder> {
 
-    private List<AppInfo> apps = new ArrayList<>();
+    private static final DiffUtil.ItemCallback<AppInfo> ROWS = new DiffUtil.ItemCallback<AppInfo>() {
+        @Override
+        public boolean areItemsTheSame(@NonNull AppInfo old, @NonNull AppInfo next) {
+            return old.getPackageName().equals(next.getPackageName());
+        }
+
+        @Override
+        public boolean areContentsTheSame(@NonNull AppInfo old, @NonNull AppInfo next) {
+            return old.getAppName().equals(next.getAppName()) && old.getIcon() == next.getIcon()
+                    && old.getLaunchCount() == next.getLaunchCount()
+                    && old.getUsageMillis() == next.getUsageMillis()
+                    && old.getLimitMinutes() == next.getLimitMinutes()
+                    && old.isSystemApp() == next.isSystemApp();
+        }
+    };
+
     private final OnAppClickListener clickListener;
     private final OnAppLongClickListener longClickListener;
     private boolean showIcons = false;
@@ -42,6 +59,7 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.AppViewHolder> {
     }
 
     public AppAdapter(OnAppClickListener clickListener, OnAppLongClickListener longClickListener) {
+        super(ROWS);
         this.clickListener = clickListener;
         this.longClickListener = longClickListener;
     }
@@ -56,21 +74,16 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.AppViewHolder> {
 
     @Override
     public void onBindViewHolder(@NonNull AppViewHolder holder, int position) {
-        AppInfo app = apps.get(position);
+        AppInfo app = getItem(position);
         holder.bind(app);
     }
 
-    @Override
-    public int getItemCount() {
-        return apps.size();
-    }
 
     /**
      * Update app list
      */
     public void setApps(List<AppInfo> apps) {
-        this.apps = apps != null ? apps : new ArrayList<>();
-        notifyDataSetChanged();
+        submitList(apps);
     }
 
     /**
@@ -78,6 +91,12 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.AppViewHolder> {
      */
     public void setAppearance(boolean showIcons, int textColor, int secondaryTextColor,
             float nameSizeSp, float badgeSizeSp, android.graphics.Typeface typeface, boolean lowercase) {
+        if (this.showIcons == showIcons && this.textColor == textColor
+                && this.secondaryTextColor == secondaryTextColor && this.nameSizeSp == nameSizeSp
+                && this.badgeSizeSp == badgeSizeSp && this.lowercase == lowercase
+                && Objects.equals(this.typeface, typeface)) {
+            return;
+        }
         this.typeface = typeface;
         this.lowercase = lowercase;
         this.showIcons = showIcons;

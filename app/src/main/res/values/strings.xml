@@ -163,6 +163,7 @@
         <item>Paper (warm, light)</item>
         <item>Auto (Aura at night, Paper by day)</item>
     </string-array>
+    <string name="accent_chalk">Chalk</string>
     <string-array name="accents_dark">
         <item>Lime</item>
         <item>Tangerine</item>

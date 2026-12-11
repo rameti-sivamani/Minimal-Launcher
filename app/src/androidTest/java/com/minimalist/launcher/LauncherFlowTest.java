@@ -10,19 +10,29 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withHint;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertEquals;
 
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
+import androidx.appcompat.widget.SearchView;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 import com.minimalist.launcher.ui.launcher.LauncherActivity;
 import com.minimalist.launcher.utils.FavoritesHelper;
+import com.minimalist.launcher.utils.Prefs;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicLong;
 import org.hamcrest.Matcher;
 import org.junit.Before;
 import org.junit.Test;
@@ -30,6 +40,8 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LauncherFlowTest {
+    private static final String NO_MATCH_QUERY = "nonexistent-qa-package";
+
     @Before
     public void prepareReturningUser() {
         Context context = ApplicationProvider.getApplicationContext();
@@ -76,6 +88,87 @@ public class LauncherFlowTest {
         });
     }
 
+    private long queryToRowsMillis(String query, boolean submit) {
+        AtomicLong start = new AtomicLong();
+        onView(withId(R.id.search_view)).perform(new ViewAction() {
+            @Override
+            public Matcher<View> getConstraints() {
+                return isDisplayed();
+            }
+
+            @Override
+            public String getDescription() {
+                return "enter the drawer query with submit=" + submit;
+            }
+
+            @Override
+            public void perform(UiController controller, View view) {
+                start.set(SystemClock.elapsedRealtime());
+                // setQuery(text, true) delivers the edit and Enter in one UI-thread turn.
+                ((SearchView) view).setQuery(query, submit);
+            }
+        });
+        awaitDrawerRows(query.equals(NO_MATCH_QUERY));
+        return SystemClock.elapsedRealtime() - start.get();
+    }
+
+    @Test
+    public void repeatDrawerOpenAndSearchTimings() {
+        try (ActivityScenario<LauncherActivity> home = ActivityScenario.launch(LauncherActivity.class)) {
+            for (int opening = 0; opening < 4; opening++) {
+                AtomicLong start = new AtomicLong();
+                home.onActivity(activity -> {
+                    start.set(SystemClock.elapsedRealtime());
+                    activity.findViewById(R.id.all_apps_button).performClick();
+                });
+                awaitDrawerRows(false);
+                long openMillis = SystemClock.elapsedRealtime() - start.get();
+                long noMatchMillis = queryToRowsMillis(NO_MATCH_QUERY, false);
+                long clearMillis = queryToRowsMillis("", false);
+                Log.i("LauncherTiming", "drawer=" + (opening == 0 ? "first" : "reopen-" + opening)
+                        + " open_to_rows_ms=" + openMillis + " query_to_empty_ms=" + noMatchMillis
+                        + " clear_to_rows_ms=" + clearMillis);
+                onView(withId(androidx.appcompat.R.id.search_src_text)).perform(closeSoftKeyboard());
+                pressBack();
+                onView(withId(R.id.all_apps_button)).check(matches(isDisplayed()));
+            }
+        }
+    }
+
+    @Test
+    public void immediateSubmitWithNoMatchKeepsDrawerOpen() {
+        Context context = ApplicationProvider.getApplicationContext();
+        SharedPreferences prefs = Prefs.get(context);
+        boolean hadWarningSetting = prefs.contains(Prefs.KEY_WARNINGS_ENABLED);
+        boolean warnings = Prefs.warningsEnabled(context);
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        IntentFilter launch = new IntentFilter(Intent.ACTION_MAIN);
+        launch.addCategory(Intent.CATEGORY_LAUNCHER);
+        launch.addCategory(Intent.CATEGORY_INFO);
+        try (ActivityScenario<LauncherActivity> home = ActivityScenario.launch(LauncherActivity.class)) {
+            onView(withId(R.id.all_apps_button)).perform(click());
+            awaitDrawerRows(false);
+            // A mistakenly selected row would launch immediately, without a reminder decision.
+            prefs.edit().putBoolean(Prefs.KEY_WARNINGS_ENABLED, false).commit();
+            Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(launch, null, true);
+            try {
+                queryToRowsMillis(NO_MATCH_QUERY, true);
+                assertEquals("Enter launched an app from the previous results", 0, monitor.getHits());
+                onView(withId(androidx.appcompat.R.id.search_src_text)).check(matches(withText(NO_MATCH_QUERY)));
+            } finally {
+                instrumentation.removeMonitor(monitor);
+            }
+        } finally {
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadWarningSetting) {
+                restore.putBoolean(Prefs.KEY_WARNINGS_ENABLED, warnings);
+            } else {
+                restore.remove(Prefs.KEY_WARNINGS_ENABLED);
+            }
+            restore.commit();
+        }
+    }
+
     @Test
     public void savedIntentionSurvivesRecreationAndCancelledEdit() {
         try (ActivityScenario<LauncherActivity> home = ActivityScenario.launch(LauncherActivity.class)) {
@@ -108,7 +201,7 @@ public class LauncherFlowTest {
             onView(withId(R.id.all_apps_button)).perform(click());
             awaitDrawerRows(false);
             onView(withId(androidx.appcompat.R.id.search_src_text))
-                    .perform(replaceText("nonexistent-qa-package"), closeSoftKeyboard());
+                    .perform(replaceText(NO_MATCH_QUERY), closeSoftKeyboard());
             awaitDrawerRows(true);
             onView(withId(androidx.appcompat.R.id.search_src_text)).perform(replaceText(""), closeSoftKeyboard());
             awaitDrawerRows(false);
