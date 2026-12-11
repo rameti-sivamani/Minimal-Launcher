@@ -29,7 +29,13 @@ public class SwipeDetector {
     private static final float MIN_DISTANCE_DP = 60f;
     private static final float EDGE_DP = 24f;
 
+    /** Double tap on the screen; return true if handled */
+    public interface DoubleTapListener {
+        boolean onDoubleTap(MotionEvent event);
+    }
+
     private final GestureDetector detector;
+    private DoubleTapListener doubleTapListener;
 
     /**
      * @param root the full-screen view whose touches are fed in; used for its size and
@@ -64,7 +70,16 @@ public class SwipeDetector {
                 }
                 return false;
             }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                return doubleTapListener != null && doubleTapListener.onDoubleTap(e);
+            }
         });
+    }
+
+    public void setDoubleTapListener(DoubleTapListener listener) {
+        this.doubleTapListener = listener;
     }
 
     private static boolean startsInSystemGestureZone(MotionEvent down, View root, float minEdge) {

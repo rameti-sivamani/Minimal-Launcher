@@ -237,6 +237,90 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/gestures_header"
+                style="@style/SettingsHeader"
+                android:layout_marginTop="@dimen/spacing_large"
+                android:text="@string/gestures" />
+
+            <LinearLayout
+                android:id="@+id/gesture_swipe_up_setting"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/gesture_swipe_up" />
+
+                <TextView
+                    android:id="@+id/gesture_swipe_up_summary"
+                    style="@style/SettingsRowSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/gesture_swipe_down_setting"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/gesture_swipe_down" />
+
+                <TextView
+                    android:id="@+id/gesture_swipe_down_summary"
+                    style="@style/SettingsRowSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/gesture_swipe_left_setting"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/gesture_swipe_left" />
+
+                <TextView
+                    android:id="@+id/gesture_swipe_left_summary"
+                    style="@style/SettingsRowSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/gesture_swipe_right_setting"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/gesture_swipe_right" />
+
+                <TextView
+                    android:id="@+id/gesture_swipe_right_summary"
+                    style="@style/SettingsRowSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/gesture_double_tap_setting"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/gesture_double_tap" />
+
+                <TextView
+                    android:id="@+id/gesture_double_tap_summary"
+                    style="@style/SettingsRowSummary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/gesture_access_setting"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/gesture_access" />
+
+                <TextView
+                    android:id="@+id/gesture_access_summary"
+                    style="@style/SettingsRowSummary" />
+            </LinearLayout>
+
+            <TextView
                 android:id="@+id/apps_header"
                 style="@style/SettingsHeader"
                 android:layout_marginTop="@dimen/spacing_large"

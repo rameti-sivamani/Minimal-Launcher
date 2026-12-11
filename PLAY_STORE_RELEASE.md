@@ -40,6 +40,8 @@ Room schemas are exported to `app/schemas/`. **Commit that folder.** When the da
   - "App activity → App interactions / Other actions" is *accessed* for on-device screen time but not collected, so it doesn't need declaring as collected.
 - [ ] **Permissions declaration**:
   - `PACKAGE_USAGE_STATS` — used for on-device screen time. The app shows a prominent in-app disclosure (onboarding and Settings) before sending users to grant it.
+  - **Accessibility API** (`LauncherAccessibilityService`, used for double tap to lock and as a fallback for opening notifications / quick settings). Declared with `isAccessibilityTool="false"`, so Play requires the **Accessibility API declaration form** in Play Console and a short video showing the in-app disclosure and the feature. The app shows a prominent disclosure (`AccessibilityDisclosure`) before sending users to Android's accessibility settings; the service requests no events and cannot read window content. If the declaration is rejected, ship without the service (double tap to lock is then unavailable; swipe down still works through `EXPAND_STATUS_BAR`).
+  - `EXPAND_STATUS_BAR` — normal permission, used to open the notification shade from a swipe.
   - `QUERY_ALL_PACKAGES` is **not** used. Package visibility uses a `<queries>` block for launchable apps.
 - [ ] **Content rating** questionnaire (expected: Everyone).
 - [ ] **Target audience**: 13+ (not designed for children).
@@ -68,7 +70,10 @@ Run on at least Android 10, one mid-range Samsung device, and Android 15/16:
 
 - [ ] First launch: onboarding → usage access disclosure → set as default home.
 - [ ] Home: clock follows the 12/24h system setting, date, screen time (with and without usage access).
-- [ ] Swipe right/up opens the app list, swipe left opens the camera, tap the clock opens the app list.
+- [ ] Default gestures: swipe right/up opens the app list, swipe left opens the camera, swipe down opens notifications, double tap on empty space locks (asks for gesture access first), tap the clock opens the app list.
+- [ ] Settings > Gestures: change each gesture, including "Open an app…"; double-tapping a favorite opens it and never locks.
+- [ ] Open an app that has its own lock (e.g. WhatsApp fingerprint lock) from favorites and from the app list, after it was last opened from a notification or Recents: it opens to its chats after unlocking.
+- [ ] Each sort order in Settings (A to Z with names in other scripts or with symbols, Most used, Recently installed).
 - [ ] Search; Enter opens the top result.
 - [ ] Long-press menus: favorite add/remove/reorder, app info, uninstall, hide/unhide.
 - [ ] Launch warning after N launches (threshold setting), including from favorites.

@@ -64,4 +64,23 @@ public final class Prefs {
     public static int fontSize(Context context) {
         return get(context).getInt(KEY_FONT_SIZE, 1);
     }
+
+    public static com.minimalist.launcher.data.gestures.GestureAction gestureAction(Context context,
+            com.minimalist.launcher.data.gestures.Gesture gesture) {
+        return com.minimalist.launcher.data.gestures.GestureAction.fromId(
+                get(context).getString(gesture.prefKey, null), gesture.defaultAction);
+    }
+
+    /** Package opened by a gesture set to "Open an app", or null */
+    public static String gestureApp(Context context, com.minimalist.launcher.data.gestures.Gesture gesture) {
+        return get(context).getString(gesture.appPrefKey(), null);
+    }
+
+    public static void setGestureAction(Context context, com.minimalist.launcher.data.gestures.Gesture gesture,
+            com.minimalist.launcher.data.gestures.GestureAction action, String packageName) {
+        get(context).edit()
+                .putString(gesture.prefKey, action.id)
+                .putString(gesture.appPrefKey(), packageName)
+                .apply();
+    }
 }

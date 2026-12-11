@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -30,13 +31,17 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.minimalist.launcher.R;
 import com.minimalist.launcher.data.database.entities.FocusMode;
+import com.minimalist.launcher.data.gestures.Gesture;
+import com.minimalist.launcher.data.gestures.GestureAction;
 import com.minimalist.launcher.data.model.AppInfo;
 import com.minimalist.launcher.data.usage.ScreenTimeCalculator;
 import com.minimalist.launcher.data.wellbeing.StreakCalculator;
+import com.minimalist.launcher.service.LauncherAccessibilityService;
 import com.minimalist.launcher.ui.applist.AppListActivity;
 import com.minimalist.launcher.ui.lockin.LockInActivity;
 import com.minimalist.launcher.ui.settings.SettingsActivity;
 import com.minimalist.launcher.ui.usage.UsageActivity;
+import com.minimalist.launcher.utils.AccessibilityDisclosure;
 import com.minimalist.launcher.utils.AppFilterHelper;
 import com.minimalist.launcher.utils.FontScale;
 import com.minimalist.launcher.utils.LaunchGate;
@@ -45,6 +50,7 @@ import com.minimalist.launcher.utils.PermissionHelper;
 import com.minimalist.launcher.utils.Prefs;
 import com.minimalist.launcher.utils.SwipeDetector;
 import com.minimalist.launcher.utils.SystemBars;
+import com.minimalist.launcher.utils.SystemPanels;
 import com.minimalist.launcher.utils.ThemeManager;
 import com.minimalist.launcher.utils.ThemeStyler;
 import com.minimalist.launcher.utils.Transitions;
@@ -55,7 +61,8 @@ import java.util.List;
 /**
  * Main launcher activity - the home screen.
  * Shows the clock, date, today's screen time and favorite apps.
- * Swipe right or up (or tap the clock) for all apps, swipe left for the camera.
+ * Swipes and double tap run the actions set in Settings > Gestures (by default: up or
+ * right for all apps, left for the camera, down for notifications, double tap to lock).
  */
 public class LauncherActivity extends AppCompatActivity {
 
@@ -416,18 +423,100 @@ public class LauncherActivity extends AppCompatActivity {
         swipeDetector = new SwipeDetector(this, getWindow().getDecorView(), direction -> {
             switch (direction) {
                 case UP:
-                    openAppList(Transitions.Slide.FROM_BOTTOM);
-                    return true;
-                case RIGHT:
-                    openAppList(Transitions.Slide.FROM_LEFT);
-                    return true;
+                    return runGesture(Gesture.SWIPE_UP);
+                case DOWN:
+                    return runGesture(Gesture.SWIPE_DOWN);
                 case LEFT:
-                    openCamera();
-                    return true;
+                    return runGesture(Gesture.SWIPE_LEFT);
+                case RIGHT:
+                    return runGesture(Gesture.SWIPE_RIGHT);
                 default:
                     return false;
             }
         });
+        // Only on empty space, so double-tapping a favorite or button never locks the phone
+        swipeDetector.setDoubleTapListener(event ->
+                !touchesInteractiveView(findViewById(R.id.launcher_root), event.getRawX(), event.getRawY())
+                        && runGesture(Gesture.DOUBLE_TAP));
+    }
+
+    /**
+     * Carry out the action the user picked for a gesture (Settings > Gestures)
+     *
+     * @return true if the gesture has an action, so it is consumed
+     */
+    private boolean runGesture(Gesture gesture) {
+        GestureAction action = Prefs.gestureAction(this, gesture);
+        switch (action) {
+            case APP_LIST:
+                openAppList(gesture == Gesture.SWIPE_RIGHT ? Transitions.Slide.FROM_LEFT : Transitions.Slide.FROM_BOTTOM);
+                return true;
+            case NOTIFICATIONS:
+                if (!SystemPanels.openNotifications(this)) {
+                    Toast.makeText(this, R.string.gesture_panel_unavailable, Toast.LENGTH_LONG).show();
+                }
+                return true;
+            case QUICK_SETTINGS:
+                if (!SystemPanels.openQuickSettings(this)) {
+                    Toast.makeText(this, R.string.gesture_panel_unavailable, Toast.LENGTH_LONG).show();
+                }
+                return true;
+            case LOCK_SCREEN:
+                LauncherAccessibilityService service = LauncherAccessibilityService.get();
+                if (service == null) {
+                    AccessibilityDisclosure.show(this);
+                } else if (!service.lockScreen()) {
+                    Toast.makeText(this, R.string.gesture_lock_failed, Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            case CAMERA:
+                openCamera();
+                return true;
+            case OPEN_APP:
+                String packageName = Prefs.gestureApp(this, gesture);
+                if (packageName == null) {
+                    return false;
+                }
+                LaunchGate.launch(this, viewModel.getAppRepository(), packageName, null);
+                return true;
+            case LAUNCHER_SETTINGS:
+                openSettings();
+                return true;
+            case NONE:
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * True if (rawX, rawY) is over a visible clickable view inside {@code root}
+     */
+    private static boolean touchesInteractiveView(View root, float rawX, float rawY) {
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hitsClickable(group.getChildAt(i), rawX, rawY)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hitsClickable(View view, float rawX, float rawY) {
+        if (view.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        if (rawX < location[0] || rawX >= location[0] + view.getWidth()
+                || rawY < location[1] || rawY >= location[1] + view.getHeight()) {
+            return false;
+        }
+        if (view.isClickable() || view.isLongClickable()) {
+            return true;
+        }
+        return touchesInteractiveView(view, rawX, rawY);
     }
 
     /**
