@@ -15,7 +15,6 @@ public class AppInfo implements Comparable<AppInfo> {
     private int launchCount; // Daily launch count
     private long installTime; // First install time, used for sorting
     private long usageMillis; // Foreground time today (0 without usage access)
-    private long recentUsageMillis; // Foreground time over the last 7 days, for "Most used"
     private int limitMinutes; // Daily time limit, 0 = none
 
     public AppInfo(String appName, String packageName, Drawable icon, boolean isSystemApp) {
@@ -75,14 +74,6 @@ public class AppInfo implements Comparable<AppInfo> {
         this.usageMillis = usageMillis;
     }
 
-    public long getRecentUsageMillis() {
-        return recentUsageMillis;
-    }
-
-    public void setRecentUsageMillis(long recentUsageMillis) {
-        this.recentUsageMillis = recentUsageMillis;
-    }
-
     public int getLimitMinutes() {
         return limitMinutes;
     }
@@ -114,11 +105,9 @@ public class AppInfo implements Comparable<AppInfo> {
         return packageName.hashCode();
     }
 
-    /**
-     * Alphabetical by name; prefer {@link AppSorter}, which is locale-aware
-     */
     @Override
     public int compareTo(AppInfo other) {
-        return AppSorter.sortKey(this.appName).compareTo(AppSorter.sortKey(other.appName));
+        // Sort alphabetically by app name (case-insensitive)
+        return this.appName.compareToIgnoreCase(other.appName);
     }
 }

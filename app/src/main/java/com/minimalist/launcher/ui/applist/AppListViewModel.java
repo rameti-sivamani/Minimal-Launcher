@@ -13,7 +13,6 @@ import com.minimalist.launcher.data.database.AppDatabase;
 import com.minimalist.launcher.data.database.entities.AppLaunchCounter;
 import com.minimalist.launcher.data.database.entities.FocusMode;
 import com.minimalist.launcher.data.model.AppInfo;
-import com.minimalist.launcher.data.model.AppSorter;
 import com.minimalist.launcher.data.repository.AppRepository;
 import com.minimalist.launcher.data.repository.LauncherAppCatalog;
 import com.minimalist.launcher.data.repository.UsageRepository;
@@ -27,7 +26,7 @@ import com.minimalist.launcher.utils.Prefs;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
-
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,14 +57,10 @@ public class AppListViewModel extends AndroidViewModel {
     private Map<String, Integer> limits;
     private Map<String, Integer> counts = Collections.emptyMap();
     private Map<String, Long> usage = Collections.emptyMap();
-    /** Screen time over the last {@link #MOST_USED_DAYS} days, used by the Most used order. */
-    private Map<String, Long> recentUsage = Collections.emptyMap();
     private LiveData<List<AppLaunchCounter>> counters;
     private String countDate;
     private String query = "";
     private int sortOrder;
-    /** "Most used" looks at a week, so a busy morning doesn't reshuffle the whole list. */
-    static final int MOST_USED_DAYS = 7;
     private int usageRequest;
 
     public AppListViewModel(@NonNull Application application) {
@@ -152,23 +147,16 @@ public class AppListViewModel extends AndroidViewModel {
         int request = ++usageRequest;
         if (!PermissionHelper.hasUsageStatsPermission(getApplication())) {
             usage = Collections.emptyMap();
-            recentUsage = Collections.emptyMap();
             return;
         }
-        boolean wantRecent = sortOrder == Prefs.SORT_MOST_USED;
         usageWorker.execute(() -> {
             Map<String, Long> totals = usageRepository.getTodayUsagePerApp();
-            Map<String, Long> recent = wantRecent
-                    ? usageRepository.getUsagePerApp(UsageRepository.startOfDay(MOST_USED_DAYS - 1),
-                            System.currentTimeMillis())
-                    : null;
             main.post(() -> {
                 if (usageRequest != request) {
                     return;
                 }
-                boolean allowed = PermissionHelper.hasUsageStatsPermission(getApplication());
-                usage = totals != null && allowed ? totals : Collections.emptyMap();
-                recentUsage = recent != null && allowed ? recent : Collections.emptyMap();
+                usage = totals != null && PermissionHelper.hasUsageStatsPermission(getApplication())
+                        ? totals : Collections.emptyMap();
                 rebuildRows();
             });
         });
@@ -202,14 +190,18 @@ public class AppListViewModel extends AndroidViewModel {
                 AppInfo row = new AppInfo(entry.getAppName(), pkg, entry.getIcon(), entry.isSystemApp());
                 row.setInstallTime(entry.getInstallTime());
                 row.setUsageMillis(usage.getOrDefault(pkg, 0L));
-                row.setRecentUsageMillis(recentUsage.getOrDefault(pkg, 0L));
                 row.setLaunchCount(counts.getOrDefault(pkg, 0));
                 row.setLimitMinutes(limits.getOrDefault(pkg, 0));
                 next.add(row);
             }
         }
-        // Every order ends with the same locale-aware name order, so ties never shuffle.
-        AppSorter.sort(next, sortOrder);
+        if (sortOrder == Prefs.SORT_MOST_USED) {
+            next.sort(Comparator.comparingLong(AppInfo::getUsageMillis).reversed()
+                    .thenComparing(Comparator.comparingInt(AppInfo::getLaunchCount).reversed()));
+        } else if (sortOrder == Prefs.SORT_RECENTLY_INSTALLED) {
+            next.sort(Comparator.comparingLong(AppInfo::getInstallTime).reversed());
+        }
+        // The catalog's alphabetical ordering breaks ties in both stable sorts.
         sortedRows = next;
         publishMatches();
     }

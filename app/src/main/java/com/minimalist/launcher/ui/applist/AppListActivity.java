@@ -15,6 +15,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SearchView;
 import androidx.core.content.ContextCompat;
@@ -57,6 +58,13 @@ public class AppListActivity extends AppCompatActivity {
     private SwipeDetector swipeDetector;
     private AppLimitsManager limitsManager;
     private String pendingSubmit;
+    /**
+     * True until the user drags the list. While it is true every list update keeps the
+     * drawer at its first row (A), so rows that arrive or move after the drawer opens
+     * can't leave it sitting in the middle.
+     */
+    private boolean pinToTop = true;
+
     /** Set once an app was launched from the list; the list closes when it is hidden. */
     private boolean finishWhenHidden;
 
@@ -86,6 +94,14 @@ public class AppListActivity extends AppCompatActivity {
         adapter = new AppAdapter(this::onAppClick, this::onAppLongClick);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
+        recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(@NonNull RecyclerView view, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    pinToTop = false;
+                }
+            }
+        });
 
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
@@ -101,13 +117,14 @@ public class AppListActivity extends AppCompatActivity {
             @Override
             public boolean onQueryTextChange(String newText) {
                 pendingSubmit = null;
+                pinToTop = true;
                 viewModel.setSearchQuery(newText);
                 return true;
             }
         });
 
         viewModel.getFilteredApps().observe(this, apps -> {
-            adapter.setApps(apps);
+            adapter.setApps(apps, this::keepAtTopUnlessScrolled);
             emptyStateText.setVisibility(apps != null && apps.isEmpty() ? View.VISIBLE : View.GONE);
             submitIfReady(apps);
         });
@@ -118,6 +135,8 @@ public class AppListActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        pinToTop = true;
+        keepAtTopUnlessScrolled();
         applyTheme();
         ThemeManager themeManager = new ThemeManager(this);
         adapter.setAppearance(Prefs.showIcons(this), themeManager.getTextColor(),
@@ -155,6 +174,12 @@ public class AppListActivity extends AppCompatActivity {
             // after startActivity races the new task and can leave it on the splash.
             finishWhenHidden = false;
             finish();
+        }
+    }
+
+    private void keepAtTopUnlessScrolled() {
+        if (pinToTop && adapter.getItemCount() > 0) {
+            recyclerView.scrollToPosition(0);
         }
     }
 

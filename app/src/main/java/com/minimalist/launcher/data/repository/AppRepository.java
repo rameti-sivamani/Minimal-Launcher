@@ -20,11 +20,11 @@ import com.minimalist.launcher.data.database.AppDatabase;
 import com.minimalist.launcher.data.database.dao.AppLaunchCounterDao;
 import com.minimalist.launcher.data.database.entities.AppLaunchCounter;
 import com.minimalist.launcher.data.model.AppInfo;
-import com.minimalist.launcher.data.model.AppSorter;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -84,7 +84,7 @@ public class AppRepository {
             }
             apps.add(app);
         }
-        AppSorter.sort(apps, AppSorter.ALPHABETICAL);
+        Collections.sort(apps);
         return apps;
     }
 
