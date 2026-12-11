@@ -118,10 +118,12 @@
         </provider>
 
         <!-- Gesture actions (double tap to lock etc.). Off until the user turns it on
-             in Android's accessibility settings after the in-app disclosure. -->
+             in Android's accessibility settings after the in-app disclosure. Only the
+             system binds it, which works without exporting it, so the home screen
+             stays the only exported component. -->
         <service
             android:name=".service.LauncherAccessibilityService"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
