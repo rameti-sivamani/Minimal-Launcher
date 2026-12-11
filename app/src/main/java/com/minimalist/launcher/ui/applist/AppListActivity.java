@@ -57,6 +57,9 @@ public class AppListActivity extends AppCompatActivity {
     private SwipeDetector swipeDetector;
     private AppLimitsManager limitsManager;
     private String pendingSubmit;
+    /** Set once an app was launched from the list; the list closes when it is hidden. */
+    private boolean finishWhenHidden;
+
     private final BroadcastReceiver clockChange = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -147,6 +150,12 @@ public class AppListActivity extends AppCompatActivity {
     protected void onStop() {
         unregisterReceiver(clockChange);
         super.onStop();
+        if (finishWhenHidden) {
+            // Close the list only once the launched app is on screen. Finishing right
+            // after startActivity races the new task and can leave it on the splash.
+            finishWhenHidden = false;
+            finish();
+        }
     }
 
     private void submitIfReady(List<AppInfo> matches) {
@@ -168,7 +177,8 @@ public class AppListActivity extends AppCompatActivity {
         if (!viewModel.canSelect(app)) {
             return;
         }
-        LaunchGate.launch(this, viewModel.getAppRepository(), app.getPackageName(), this::finish);
+        LaunchGate.launch(this, viewModel.getAppRepository(), app.getPackageName(),
+                () -> finishWhenHidden = true);
     }
 
     // ---------------------------------------------------------------------
