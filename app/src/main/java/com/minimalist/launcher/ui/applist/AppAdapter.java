@@ -32,7 +32,7 @@ public class AppAdapter extends ListAdapter<AppInfo, AppAdapter.AppViewHolder> {
 
         @Override
         public boolean areContentsTheSame(@NonNull AppInfo old, @NonNull AppInfo next) {
-            return old.getAppName().equals(next.getAppName()) && old.getIcon() == next.getIcon()
+            return old.getAppName().equals(next.getAppName()) && Objects.equals(old.getIcon(), next.getIcon())
                     && old.getLaunchCount() == next.getLaunchCount()
                     && old.getUsageMillis() == next.getUsageMillis()
                     && old.getLimitMinutes() == next.getLimitMinutes()
